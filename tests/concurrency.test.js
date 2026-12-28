@@ -1,0 +1,82 @@
+// Real parallel requests. Hurl runs the requests of a file one after another, so it
+// cannot show a true race. The server must be running (npm start).
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+
+const HOST = process.env.TEST_HOST ?? 'http://127.0.0.1:4567';
+const N = 50;
+let planId;
+
+async function api(method, path, body) {
+  const res = await fetch(HOST + path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
+const parallel = (count, fn) => Promise.all(Array.from({ length: count }, (_, i) => fn(i)));
+const getPlan = async () => (await api('GET', `/api/travel-plans/${planId}`)).body;
+const addLocation = async (name) =>
+  (await api('POST', `/api/travel-plans/${planId}/locations`, { name })).body;
+const countStatus = (results, status) => results.filter((r) => r.status === status).length;
+
+before(async () => {
+  const { body } = await api('POST', '/api/travel-plans', { title: 'Concurrency' });
+  planId = body.id;
+});
+after(() => api('DELETE', `/api/travel-plans/${planId}`));
+
+test(`problem 1: ${N} parallel plan updates with one version - exactly one wins`, async () => {
+  const { version } = await getPlan();
+  const results = await parallel(N, (i) =>
+    api('PUT', `/api/travel-plans/${planId}`, { title: `Title ${i}`, version }),
+  );
+  assert.equal(countStatus(results, 200), 1);
+  assert.equal(countStatus(results, 409), N - 1);
+
+  const plan = await getPlan();
+  assert.equal(plan.version, version + 1);
+  assert.equal(plan.title, results.find((r) => r.status === 200).body.title);
+});
+
+test(`problem 2: ${N} parallel additions get the numbers 1..${N}`, async () => {
+  const results = await parallel(N, (i) =>
+    api('POST', `/api/travel-plans/${planId}/locations`, { name: `Place ${i}` }),
+  );
+  assert.equal(countStatus(results, 201), N);
+  const orders = results.map((r) => r.body.visit_order).sort((a, b) => a - b);
+  assert.deepEqual(orders, Array.from({ length: N }, (_, i) => i + 1));
+});
+
+test('reordering in parallel with additions keeps the order unique', async () => {
+  const { locations } = await getPlan();
+  const results = await Promise.all([
+    ...locations
+      .slice(0, 20)
+      .map((l, i) =>
+        api('PUT', `/api/locations/${l.id}`, { visit_order: N - i }),
+      ),
+    ...Array.from({ length: 20 }, (_, i) =>
+      api('POST', `/api/travel-plans/${planId}/locations`, { name: `Extra ${i}` }),
+    ),
+  ]);
+  assert.equal(countStatus(results, 500), 0);
+  const orders = (await getPlan()).locations.map((l) => l.visit_order);
+  assert.equal(orders.length, N + 20);
+  assert.equal(new Set(orders).size, orders.length);
+});
+
+test('moving a location shifts its neighbours', async () => {
+  const last = (await getPlan()).locations.at(-1);
+  const { status, body } = await api('PUT', `/api/locations/${last.id}`, {
+    visit_order: 1,
+  });
+  assert.equal(status, 200);
+  assert.equal(body.visit_order, 1);
+  const { locations } = await getPlan();
+  assert.equal(locations[0].id, last.id);
+  assert.equal(new Set(locations.map((l) => l.visit_order)).size, locations.length);
+});

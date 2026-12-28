@@ -39,11 +39,12 @@ CREATE TABLE locations (
     CONSTRAINT check_location_dates CHECK (departure_date IS NULL OR arrival_date IS NULL OR departure_date >= arrival_date),
     CONSTRAINT check_location_budget CHECK (budget IS NULL OR budget >= 0),
     CONSTRAINT unique_plan_order UNIQUE (travel_plan_id, visit_order)
+        DEFERRABLE INITIALLY IMMEDIATE -- lets a reorder shift several rows in one transaction
 );
 
 -- Trigger to auto-assign visit_order for new locations
 CREATE OR REPLACE FUNCTION assign_location_order()
-RETURNS TRIGGER AS $
+RETURNS TRIGGER AS $$
 BEGIN
     -- If visit_order not provided, auto-assign next available
     IF NEW.visit_order IS NULL THEN
@@ -54,7 +55,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$ language 'plpgsql';
+$$ language 'plpgsql';
 
 CREATE TRIGGER auto_assign_location_order
     BEFORE INSERT ON locations
