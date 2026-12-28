@@ -12,6 +12,12 @@ import { ENDPOINTS, DEFAULT_HEADERS } from '../config/endpoints.js';
 export const errorRate = new Rate('api_errors');
 export const conflictRate = new Rate('optimistic_lock_conflicts');
 
+// Етап тесту, яким позначаються запити (див. utils/phases.js)
+let getPhase = null;
+export function trackPhases(callback) {
+  getPhase = callback;
+}
+
 /**
  * Виконує HTTP запит з перевірками та метриками
  * @param {string} method - HTTP метод
@@ -32,6 +38,7 @@ export function makeRequest(method, url, body = null, expectedStatuses = [200], 
       type: operationType,
       endpoint,
       name: `${method} ${endpoint}`, // без цього k6 рахує кожен UUID окремою метрикою
+      ...(getPhase && { phase: getPhase() }),
     },
     responseCallback: http.expectedStatuses(...statuses),
   };
