@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { pool, withTransaction, buildSet } from '../db.js';
-import { notFound } from '../errors.js';
+import { notFound, versionConflict } from '../errors.js';
 import {
   LOCATION_COLUMNS,
   checkId,
@@ -11,23 +11,30 @@ import {
 export const locationsRouter = Router();
 locationsRouter.param('id', checkId);
 
-/** Updates only the fields that were sent. */
-async function updateLocation(db, id, data) {
-  const params = [id];
+// Problem 3: optimistic locking, the same way as for plans. Only the fields that
+// were sent are changed.
+async function updateLocation(db, id, { version, ...data }) {
+  const params = [id, version];
   const set = buildSet([...LOCATION_COLUMNS, 'visit_order'], data, params);
   const { rows } = await db.query(
-    set.length > 0
-      ? `UPDATE locations SET ${set.join(', ')} WHERE id = $1 RETURNING *`
-      : 'SELECT * FROM locations WHERE id = $1',
+    `UPDATE locations
+     SET ${[...set, 'version = version + 1'].join(', ')}
+     WHERE id = $1 AND version = $2
+     RETURNING *`,
     params,
   );
-  if (rows.length === 0) throw notFound('Location');
+  if (rows.length === 0) {
+    const current = await db.query('SELECT version FROM locations WHERE id = $1', [id]);
+    if (current.rows.length === 0) throw notFound('Location');
+    throw versionConflict('Location', current.rows[0].version);
+  }
   return rows[0];
 }
 
 /**
  * Moves a location to another position. If the position is taken, the locations
  * between the old and the new position shift by one, so numbers stay unique.
+ * The shifted rows get a new version as well: they have changed too.
  */
 async function moveLocation(client, id, data) {
   // The same lock as for adding a location: one order change per plan at a time.
@@ -57,7 +64,7 @@ async function moveLocation(client, id, data) {
   const updated = await updateLocation(client, id, data);
   if (taken) {
     await client.query(
-      `UPDATE locations SET visit_order = visit_order + $5
+      `UPDATE locations SET visit_order = visit_order + $5, version = version + 1
        WHERE travel_plan_id = $1 AND id <> $2 AND visit_order BETWEEN $3 AND $4`,
       [planId, id, Math.min(from, to), Math.max(from, to), from > to ? 1 : -1],
     );

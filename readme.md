@@ -1,94 +1,72 @@
-# System Overview
+# TravelerAPI
 
+REST API для колаборативного планування подорожей (СумДУ, РСД, лабораторна робота 1).
+Головна тема — конкурентне редагування без втрати даних: **optimistic locking** для планів
+і локацій та блокування рядка плану для впорядкування локацій.
 
+Стек: Node.js 22+, Express 5, PostgreSQL 14+ (драйвер `pg`, без ORM), zod, Hurl.
 
-Build a Travel Planner REST API with PostgreSQL that handles concurrent editing of travel plans. Focus on ACID transactions and optimistic locking to prevent data conflicts.
+## Запуск
 
-
-
-## Core Entities
-
-```
-
-typescriptTravelPlan {
-  id: UUID
-  title: string
-  description?: string
-  start_date?: date
-  end_date?: date
-  budget?: decimal
-  currency: string = 'USD'
-  is_public: boolean = false
-  version: integer = 1  // Optimistic locking
-  created_at: timestamp
-  updated_at: timestamp
-}
-
-
-Location {
-  id: UUID
-  travel_plan_id: UUID (FK)
-  name: string
-  address?: string
-  latitude?: decimal
-  longitude?: decimal
-  visit_order: integer     // Auto-increment on insert
-  arrival_date?: timestamp
-  departure_date?: timestamp
-  budget?: decimal
-  notes?: text
-  created_at: timestamp
-}
-
-```
-
-## Critical API Endpoints
-
-```
-
-# Travel Plans
-GET    /api/travel-plans                 # List with pagination
-POST   /api/travel-plans                 # Create new plan
-GET    /api/travel-plans/{id}            # Get plan with locations
-PUT    /api/travel-plans/{id}            # Update with version check
-DELETE /api/travel-plans/{id}            # Cascade delete
-
-# Locations (always scoped to plan)
-POST   /api/travel-plans/{id}/locations     # Add location (auto-order)
-PUT    /api/locations/{id}                 # Update single location
-DELETE /api/locations/{id}                 # Delete location
-
-```
-
-## Concurrency Patterns to Implement
-
-* Optimistic Locking for travel\_plans using version field
-* Auto-incrementing visit\_order for new locations
-* Transaction Isolation for location updates
-* Cascade Operations with proper foreign key constraints
-
-## Database Design Requirements
-
-* Use UUIDs for all primary keys
-* Auto-assign visit\_order = MAX(visit\_order) + 1 for new locations
-* Add proper indexes for query performance
-* Implement check constraints for data validity
-* Create triggers for auto-updating timestamp fields
-* Foreign key constraints with CASCADE deletes
-
-## Success Criteria
-* Handle concurrent edits without lost updates
-* Location addition works with auto-ordering
-* Location updates are atomic and consistent
-* All operations complete in <200ms
-* Comprehensive test coverage with race condition scenarios
-
-
-
-# Testing
+Потрібні [Node.js](https://nodejs.org) 22.9 або новіший і [PostgreSQL](https://www.postgresql.org/download/).
 
 ```cmd
-
-   hurl --test .\tests\ --variables-file .\tests\variables.properties
+npm install
+copy .env.example .env
 ```
 
+У `.env` вкажіть у `DATABASE_URL` пароль користувача `postgres`, заданий під час встановлення
+PostgreSQL (спецсимволи в паролі треба записати у форматі URL, наприклад `@` як `%40`). Далі:
+
+```cmd
+npm run db:init
+npm start
+```
+
+`db:init` створює базу `traveler` і таблиці з `docs/schema.sql`. Якщо база лишилася від
+попередньої версії схеми: `npm run db:init -- --reset` (усі дані буде видалено).
+
+API працює на http://127.0.0.1:4567, перевірка стану: http://127.0.0.1:4567/health.
+
+## Тести
+
+У другому терміналі, коли сервер запущено:
+
+```cmd
+npm test
+```
+
+* `npm run test:hurl` — сценарії Hurl (сам Hurl встановлюється разом з `npm install`);
+* `npm run test:concurrency` — справді паралельні запити для проблем 1–3.
+
+## Endpoints
+
+| Метод і шлях | Дія | Коди |
+|---|---|---|
+| `GET /api/travel-plans` | список планів | 200 |
+| `POST /api/travel-plans` | створити план | 201, 400 |
+| `GET /api/travel-plans/{id}` | план з локаціями | 200, 400, 404 |
+| `PUT /api/travel-plans/{id}` | оновити, потрібна `version` | 200, 400, 404, 409 |
+| `DELETE /api/travel-plans/{id}` | видалити разом з локаціями | 204, 400, 404 |
+| `POST /api/travel-plans/{id}/locations` | додати локацію, номер призначається сам | 201, 400, 404 |
+| `PUT /api/locations/{id}` | оновити або перемістити, потрібна `version` | 200, 400, 404, 409 |
+| `DELETE /api/locations/{id}` | видалити локацію | 204, 400, 404 |
+| `GET /health` | стан сервера і БД | 200, 503 |
+
+`PUT` змінює лише передані поля. Повний опис — `docs/travel_api_swagger.json`.
+
+## Структура
+
+```
+docs/      OpenAPI-опис і схема БД (.sql, .mermeid, .png)
+scripts/   db-init.js — створення бази і таблиць
+src/       код застосунку
+  server.js       запуск і зупинка HTTP-сервера
+  app.js          Express: middleware і маршрути
+  config.js       налаштування зі змінних середовища
+  db.js           пул з'єднань, транзакції, побудова SET
+  errors.js       помилки та їх перетворення на HTTP-коди
+  validation.js   схеми перевірки вхідних даних
+  routes/         обробники: plans.js, locations.js, health.js
+tests/     сценарії Hurl і concurrency.test.js
+```

@@ -19,8 +19,6 @@ async function api(method, path, body) {
 
 const parallel = (count, fn) => Promise.all(Array.from({ length: count }, (_, i) => fn(i)));
 const getPlan = async () => (await api('GET', `/api/travel-plans/${planId}`)).body;
-const addLocation = async (name) =>
-  (await api('POST', `/api/travel-plans/${planId}/locations`, { name })).body;
 const countStatus = (results, status) => results.filter((r) => r.status === status).length;
 
 before(async () => {
@@ -51,13 +49,29 @@ test(`problem 2: ${N} parallel additions get the numbers 1..${N}`, async () => {
   assert.deepEqual(orders, Array.from({ length: N }, (_, i) => i + 1));
 });
 
+test(`problem 3: ${N} parallel updates of one location - exactly one wins`, async () => {
+  const created = await api('POST', `/api/travel-plans/${planId}/locations`, {
+    name: 'Shared place',
+  });
+  const { id, version } = created.body;
+  const results = await parallel(N, (i) =>
+    api('PUT', `/api/locations/${id}`, { notes: `Note ${i}`, version }),
+  );
+  assert.equal(countStatus(results, 200), 1);
+  assert.equal(countStatus(results, 409), N - 1);
+
+  const saved = (await getPlan()).locations.find((l) => l.id === id);
+  assert.equal(saved.version, version + 1);
+  assert.equal(saved.notes, results.find((r) => r.status === 200).body.notes);
+});
+
 test('reordering in parallel with additions keeps the order unique', async () => {
   const { locations } = await getPlan();
   const results = await Promise.all([
     ...locations
       .slice(0, 20)
       .map((l, i) =>
-        api('PUT', `/api/locations/${l.id}`, { visit_order: N - i }),
+        api('PUT', `/api/locations/${l.id}`, { visit_order: N - i, version: l.version }),
       ),
     ...Array.from({ length: 20 }, (_, i) =>
       api('POST', `/api/travel-plans/${planId}/locations`, { name: `Extra ${i}` }),
@@ -65,7 +79,7 @@ test('reordering in parallel with additions keeps the order unique', async () =>
   ]);
   assert.equal(countStatus(results, 500), 0);
   const orders = (await getPlan()).locations.map((l) => l.visit_order);
-  assert.equal(orders.length, N + 20);
+  assert.equal(orders.length, locations.length + 20);
   assert.equal(new Set(orders).size, orders.length);
 });
 
@@ -73,6 +87,7 @@ test('moving a location shifts its neighbours', async () => {
   const last = (await getPlan()).locations.at(-1);
   const { status, body } = await api('PUT', `/api/locations/${last.id}`, {
     visit_order: 1,
+    version: last.version,
   });
   assert.equal(status, 200);
   assert.equal(body.visit_order, 1);

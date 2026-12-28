@@ -53,7 +53,11 @@ export const updatePlanSchema = planFields
 export const createLocationSchema = locationFields.refine(visitInOrder, visitDates);
 export const updateLocationSchema = locationFields
   .partial()
-  .extend({ visit_order: z.int().min(1).optional() })
+  .extend({
+    // The upper bound keeps MAX(visit_order) + 1 far from the INTEGER limit
+    visit_order: z.int().min(1).max(1_000_000).optional(),
+    version: z.int().min(1),
+  })
   .refine(visitInOrder, visitDates);
 
 export const PLAN_COLUMNS = Object.keys(planFields.shape);
