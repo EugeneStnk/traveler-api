@@ -15,7 +15,7 @@ copy .env.example .env
 docker compose up --build
 ```
 
-Перед запуском вкажіть у `.env` пароль `DB_PASSWORD`. Порт 4567 має бути вільним.
+Перед запуском вкажіть у `.env` паролі `DB_PASSWORD` і `REPLICATION_PASSWORD`. Порт 4567 має бути вільним.
 Перевірка: http://localhost:4567/health.
 
 | Команда | Дія |
@@ -23,11 +23,33 @@ docker compose up --build
 | `docker compose ps` | стан контейнерів |
 | `docker compose logs -f web` | журнал застосунку |
 | `docker stats` | споживання ресурсів |
-| `docker compose down` | зупинити, дані залишаються в томі `pgdata` |
+| `docker compose down` | зупинити, дані залишаються в томах |
 | `docker compose down -v` | зупинити і **видалити дані** |
 
 Таблиці створюються під час першого запуску. Після зміни `db/migrations/001_schema.sql` або пароля
-том `pgdata` треба створити заново.
+томи треба створити заново: `docker compose down -v`.
+
+## Реплікація PostgreSQL
+
+Сервіс `db` приймає всі запити застосунку, `replica1` і `replica2` отримують від нього зміни.
+Вид реплікації визначають файли Compose:
+
+| Реплікація | Команда |
+|---|---|
+| логічна | `docker compose up --build` |
+| фізична асинхронна | `docker compose -f docker-compose.yml -f docker-compose.physical.yml up --build` |
+| фізична синхронна | те саме і ще `-f docker-compose.sync.yml` перед `up` |
+
+Перед зміною виду реплікації видаліть старі томи: `docker compose down -v` (**дані буде втрачено**).
+
+| Перевірка | Що показує |
+|---|---|
+| `node tests/replication/check.mjs` | дані на репліках такі самі, як на `db` |
+| `node tests/replication/security.mjs` | відкриті порти і правила доступу до баз |
+| `node tests/replication/sync-outage.mjs` | синхронний запис чекає, поки немає жодної репліки |
+
+Порти баз назовні закриті. Для підключення з комп'ютера додайте `-f docker-compose.dev.yml`:
+`db` буде на порту 5433, репліки на 55432 і 55433.
 
 ## Запуск без Docker
 
@@ -83,7 +105,9 @@ npm test
 ```
 Dockerfile, docker-compose.yml, .dockerignore
            контейнеризація; docker-compose.dev.yml — доповнення для розробки
-docs/      OpenAPI-опис і схема БД (.sql, .mermeid, .png)
+           docker-compose.physical.yml і docker-compose.sync.yml — вид реплікації
+db/        migrations — таблиці, replications — налаштування реплікації
+docs/      OpenAPI-опис і схема БД (.mermeid, .png)
 scripts/   db-init.js — створення бази і таблиць
 src/       код застосунку
   server.js       запуск і зупинка HTTP-сервера
@@ -94,5 +118,5 @@ src/       код застосунку
   errors.js       помилки та їх перетворення на HTTP-коди
   validation.js   схеми перевірки вхідних даних
   routes/         обробники: plans.js, locations.js, health.js
-tests/     сценарії Hurl і concurrency.test.js
+tests/     сценарії Hurl, concurrency.test.js, перевірки реплікації, тести k6
 ```

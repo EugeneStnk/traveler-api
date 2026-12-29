@@ -60,12 +60,25 @@ jobs:
             tests/performance-tests/reports/smoke-ci.txt
             server.log
 
-  # The same tests against the containers: checks Dockerfile and docker-compose.yml
+  # The same tests against the containers, for every kind of replication
   docker:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - replication: logical
+            files: docker-compose.yml
+          - replication: physical
+            files: docker-compose.yml:docker-compose.physical.yml
+          - replication: sync
+            files: docker-compose.yml:docker-compose.physical.yml:docker-compose.sync.yml
+    name: docker (${{ matrix.replication }})
     env:
       DB_PASSWORD: ci-only-password
+      REPLICATION_PASSWORD: ci-only-replication-password
+      COMPOSE_FILE: ${{ matrix.files }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,6 +91,13 @@ jobs:
       - run: docker compose up --build --detach --wait
       - name: Functional and concurrency tests
         run: npm test
+      - name: The replicas must have the same data
+        run: node tests/replication/check.mjs
+      - name: Ports and access rules
+        run: node tests/replication/security.mjs
+      - name: Writes must wait for a replica
+        if: matrix.replication == 'sync'
+        run: node tests/replication/sync-outage.mjs
       - run: docker compose ps
       - run: docker stats --no-stream
       - name: The process must not run as root
@@ -88,9 +108,10 @@ jobs:
           docker compose down
           docker compose up --detach --wait
           curl -sf http://127.0.0.1:4567/api/travel-plans | grep 'keep me'
+          node tests/replication/check.mjs --brief
       - if: always()
         run: docker compose logs
       - run: docker compose down --volumes
 
       - name: k6 through the benchmark script
-        run: node tests/performance-tests/docker-bench.mjs smoke
+        run: node tests/performance-tests/docker-bench.mjs smoke --replication=${{ matrix.replication }}

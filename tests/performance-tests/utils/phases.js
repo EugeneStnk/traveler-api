@@ -36,6 +36,8 @@ export function phaseThresholds(phases) {
   // Умови завжди істинні: k6 рахує метрики за тегом, лише якщо для них є поріг
   for (const { id } of phases) {
     thresholds[`http_req_duration{phase:${id}}`] = ['max>=0'];
+    thresholds[`http_req_duration{phase:${id},type:read}`] = ['max>=0'];
+    thresholds[`http_req_duration{phase:${id},type:write}`] = ['max>=0'];
     thresholds[`http_req_failed{phase:${id}}`] = ['rate>=0'];
     thresholds[`http_reqs{phase:${id}}`] = ['count>=0'];
   }
@@ -54,6 +56,8 @@ export function summarize(defaultName, phases, data) {
   const rows = phases.map((phase) => {
     const { id, name, users, from, to } = phase;
     const duration = data.metrics[`http_req_duration{phase:${id}}`]?.values ?? {};
+    // Реплікація впливає лише на запис, тому його показано окремо
+    const byType = (type) => data.metrics[`http_req_duration{phase:${id},type:${type}}`]?.values ?? {};
     const requests = data.metrics[`http_reqs{phase:${id}}`]?.values.count ?? 0;
     const failed = data.metrics[`http_req_failed{phase:${id}}`]?.values.rate ?? 0;
     return {
@@ -65,6 +69,10 @@ export function summarize(defaultName, phases, data) {
       p95: duration['p(95)'] ?? 0,
       p99: duration['p(99)'] ?? 0,
       max: duration.max ?? 0,
+      readAvg: byType('read').avg ?? 0,
+      readP95: byType('read')['p(95)'] ?? 0,
+      writeAvg: byType('write').avg ?? 0,
+      writeP95: byType('write')['p(95)'] ?? 0,
       failed,
       ok: requests > 0 && (duration['p(95)'] ?? 0) < LIMITS.p95 && failed < LIMITS.failed,
     };
@@ -86,10 +94,10 @@ export function summarize(defaultName, phases, data) {
 
 function formatTable(rows) {
   const ms = (value) => value.toFixed(1);
-  const header = ['Етап', 'VU', 'Запитів', 'Запитів/с', 'avg, мс', 'p95, мс', 'p99, мс', 'max, мс', 'Помилки', 'У межах'];
+  const header = ['Етап', 'VU', 'Запитів', 'Запитів/с', 'avg, мс', 'p95, мс', 'p99, мс', 'max, мс', 'p95 читання', 'p95 запису', 'Помилки', 'У межах'];
   const body = rows.map((r) => [
     r.phase, String(r.users), String(r.requests), r.rps.toFixed(0),
-    ms(r.avg), ms(r.p95), ms(r.p99), ms(r.max),
+    ms(r.avg), ms(r.p95), ms(r.p99), ms(r.max), ms(r.readP95), ms(r.writeP95),
     `${(r.failed * 100).toFixed(2)}%`, r.ok ? 'так' : 'НІ',
   ]);
   const widths = header.map((_, i) => Math.max(...[header, ...body].map((row) => row[i].length)));

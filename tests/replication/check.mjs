@@ -1,12 +1,14 @@
 /**
  * Перевіряє, що репліки містять ті самі дані, що й головна база.
  * Контейнери мають бути запущені: node tests/replication/check.mjs
+ * З параметром --brief показує лише порівняння вмісту.
  */
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const API = `${process.env.TEST_HOST ?? 'http://127.0.0.1:4567'}/api`;
+const brief = process.argv.includes('--brief');
 const TIMEOUT_MS = 30_000;
 const cwd = fileURLToPath(new URL('../../', import.meta.url));
 const run = promisify(execFile);
@@ -71,45 +73,49 @@ console.table(
     ]),
   ),
 );
-console.log(`Останній план на ${replicas[0]}:`);
-console.table(
-  (await sql(replicas[0], `SELECT p.title, p.budget, p.version, l.visit_order, l.name
-     FROM travel_plans p JOIN locations l ON l.travel_plan_id = p.id WHERE p.id = '${plan.id}' ORDER BY 4`))
-    .map(([title, budget, version, order, location]) => ({ title, budget, version, order, location })),
-);
-
-// 3. Стан реплікації з погляду головної бази
-console.log('Підключені репліки (pg_stat_replication)');
-console.table(
-  (await sql('db', `SELECT application_name, state, sync_state, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn)
-     FROM pg_stat_replication ORDER BY 1`))
-    .map(([name, state, sync, lag]) => ({ name, state, sync_state: sync, 'відставання, байт': lag })),
-);
-
-// 4. Чим репліка відрізняється: чи приймає запис і чи отримує зміни структури (DDL)
-await sql('db', 'DROP TABLE IF EXISTS ddl_probe; CREATE TABLE ddl_probe (id int PRIMARY KEY)');
-await sleep(1000);
-const features = {};
-for (const name of replicas) {
-  const [[physical, ddl]] = await sql(name, "SELECT pg_is_in_recovery(), to_regclass('ddl_probe') IS NOT NULL");
-  const writable = await sql(name, "BEGIN; INSERT INTO travel_plans (title) VALUES ('probe'); ROLLBACK").then(
-    () => true,
-    (err) => {
-      if (!/read-only transaction/.test(err.stderr)) throw err;
-      return false;
-    },
-  );
-  features[name] = {
-    реплікація: physical === 't' ? 'фізична' : 'логічна',
-    'приймає запис': writable ? 'так' : 'ні',
-    'нова таблиця з db (DDL)': ddl === 't' ? 'з’явилася' : 'немає',
-  };
-  verdict(physical === 't' ? !writable && ddl === 't' : writable && ddl !== 't');
-}
-await sql('db', 'DROP TABLE ddl_probe');
-console.log('Властивості реплік');
-console.table(features);
+if (!brief) await showDetails();
 
 await api('DELETE', `/travel-plans/${plan.id}`);
 console.log(failed ? 'Є РОЗБІЖНОСТІ' : 'Усі репліки збігаються з головною базою');
 process.exitCode = failed ? 1 : 0;
+
+async function showDetails() {
+  console.log(`Останній план на ${replicas[0]}:`);
+  console.table(
+    (await sql(replicas[0], `SELECT p.title, p.budget, p.version, l.visit_order, l.name
+       FROM travel_plans p JOIN locations l ON l.travel_plan_id = p.id WHERE p.id = '${plan.id}' ORDER BY 4`))
+      .map(([title, budget, version, order, location]) => ({ title, budget, version, order, location })),
+  );
+
+  // 3. Стан реплікації з погляду головної бази
+  console.log('Підключені репліки (pg_stat_replication)');
+  console.table(
+    (await sql('db', `SELECT application_name, state, sync_state, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn)
+       FROM pg_stat_replication ORDER BY 1`))
+      .map(([name, state, sync, lag]) => ({ name, state, sync_state: sync, 'відставання, байт': lag })),
+  );
+
+  // 4. Чим репліка відрізняється: чи приймає запис і чи отримує зміни структури (DDL)
+  await sql('db', 'DROP TABLE IF EXISTS ddl_probe; CREATE TABLE ddl_probe (id int PRIMARY KEY)');
+  await sleep(1000);
+  const features = {};
+  for (const name of replicas) {
+    const [[physical, ddl]] = await sql(name, "SELECT pg_is_in_recovery(), to_regclass('ddl_probe') IS NOT NULL");
+    const writable = await sql(name, "BEGIN; INSERT INTO travel_plans (title) VALUES ('probe'); ROLLBACK").then(
+      () => true,
+      (err) => {
+        if (!/read-only transaction/.test(err.stderr)) throw err;
+        return false;
+      },
+    );
+    features[name] = {
+      реплікація: physical === 't' ? 'фізична' : 'логічна',
+      'приймає запис': writable ? 'так' : 'ні',
+      'нова таблиця з db (DDL)': ddl === 't' ? 'з’явилася' : 'немає',
+    };
+    verdict(physical === 't' ? !writable && ddl === 't' : writable && ddl !== 't');
+  }
+  await sql('db', 'DROP TABLE ddl_probe');
+  console.log('Властивості реплік');
+  console.table(features);
+}

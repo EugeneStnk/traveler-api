@@ -15,3 +15,6 @@
 `node docker-bench.mjs load` запускає контейнери, виконує той самий тест і записує
 `docker stats`. Замість `load` можна вказати `smoke`, `stress`, `spike` або `endurance`.
 Ліміти ресурсів і кеш задають змінні середовища `WEB_CPUS`, `DB_CPUS`, `CACHE_SIZE`.
+
+Параметр `--replication=none|logical|physical|sync` додає репліку й показує, наскільки вона
+відстає: `node docker-bench.mjs load --replication=sync`. Без нього працює лише головна база.
