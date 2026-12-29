@@ -26,7 +26,7 @@ docker compose up --build
 | `docker compose down` | зупинити, дані залишаються в томі `pgdata` |
 | `docker compose down -v` | зупинити і **видалити дані** |
 
-Таблиці створюються під час першого запуску. Після зміни `docs/schema.sql` або пароля
+Таблиці створюються під час першого запуску. Після зміни `db/migrations/001_schema.sql` або пароля
 том `pgdata` треба створити заново.
 
 ## Запуск без Docker
@@ -46,7 +46,7 @@ npm run db:init
 npm start
 ```
 
-`db:init` створює базу `traveler` і таблиці з `docs/schema.sql`. Якщо база лишилася від
+`db:init` створює базу `traveler` і таблиці з `db/migrations/001_schema.sql`. Якщо база лишилася від
 попередньої версії схеми: `npm run db:init -- --reset` (усі дані буде видалено).
 
 API працює на http://127.0.0.1:4567, перевірка стану: http://127.0.0.1:4567/health.

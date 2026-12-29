@@ -1,5 +1,4 @@
-# Доповнення для розробки: код береться з папки src, сервер перезапускається після змін,
-# а база доступна з комп'ютера на порту 5433.
+# Доповнення для розробки: код береться з папки src, сервер перезапускається після змін.
 # docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 services:
   web:
@@ -8,7 +7,3 @@ services:
       NODE_ENV: development
     volumes:
       - ./src:/app/src:ro
-
-  db:
-    ports:
-      - "127.0.0.1:${DB_PORT:-5433}:5432"

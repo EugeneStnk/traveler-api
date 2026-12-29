@@ -1,4 +1,4 @@
-// Creates the database from DATABASE_URL (if missing) and applies docs/schema.sql.
+// Creates the database from DATABASE_URL (if missing) and applies db/migrations/001_schema.sql.
 // With --reset the existing database is dropped first (ALL DATA IS LOST).
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
@@ -37,6 +37,6 @@ await withClient(url.href, async (db) => {
     console.log('To recreate it from scratch: npm run db:init -- --reset');
     return;
   }
-  await db.query(await readFile(new URL('../docs/schema.sql', import.meta.url), 'utf8'));
+  await db.query(await readFile(new URL('../db/migrations/001_schema.sql', import.meta.url), 'utf8'));
   console.log(`Database "${dbName}" is ready.`);
 });

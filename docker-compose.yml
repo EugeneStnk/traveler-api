@@ -1,6 +1,36 @@
-# Повний стек: застосунок і база даних.
+# Повний стек: застосунок, головна база даних та її логічна репліка.
 # Запуск: створити .env за зразком .env.example і виконати docker compose up --build
 name: traveler-api
+
+# Спільні налаштування обох серверів PostgreSQL
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  environment: &postgres-environment
+    POSTGRES_USER: ${DB_USER:-traveler}
+    POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    POSTGRES_DB: ${DB_NAME:-traveler}
+  networks:
+    - backend
+  healthcheck:
+    # Через TCP: під час ініціалізації база відповідає лише через сокет
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+    start_period: 20s
+  deploy:
+    resources:
+      limits:
+        cpus: "${DB_CPUS:-2.0}"
+        memory: 1G
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+  security_opt:
+    - no-new-privileges:true
 
 services:
   # REST API на Node.js
@@ -28,11 +58,7 @@ services:
         limits:
           cpus: "${WEB_CPUS:-2.0}"
           memory: 512M
-    logging: &logging
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: "3"
+    logging: *logging
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -41,38 +67,45 @@ services:
     tmpfs:
       - /tmp
 
-  # PostgreSQL. Порт назовні не відкрито: база потрібна лише сервісу web
+  # Головна база (publisher): приймає всі запити застосунку
   db:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${DB_USER:-traveler}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
-      POSTGRES_DB: ${DB_NAME:-traveler}
+    <<: *postgres
+    command:
+      - postgres
+      - -c
+      - wal_level=${DB_WAL_LEVEL:-logical} # журнал з даними для логічної реплікації
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_slot_wal_keep_size=1GB # вимкнена репліка не заповнить диск журналом
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Таблиці створюються під час першого запуску, коли том pgdata порожній
-      - ./docs/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
-    networks:
-      - backend
-    healthcheck:
-      # Через TCP: під час ініціалізації база відповідає лише через сокет
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 20s
-    deploy:
-      resources:
-        limits:
-          cpus: "${DB_CPUS:-2.0}"
-          memory: 1G
-    logging: *logging
-    security_opt:
-      - no-new-privileges:true
+      # Скрипти виконуються під час першого запуску, коли том pgdata порожній
+      - ./db/migrations:/docker-entrypoint-migrations:ro
+      - ./db/replications/publisher:/docker-entrypoint-replications:ro
+      - ./db/replications/common:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+
+  # Репліка (subscriber): отримує зміни від db
+  replica1:
+    <<: *postgres
+    volumes:
+      - replica1data:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-migrations:ro
+      - ./db/replications/subscriber:/docker-entrypoint-replications:ro
+      - ./db/replications/common:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${REPLICA1_PORT:-55432}:5432"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata: # дані бази зберігаються між перезапусками контейнерів
+  replica1data:
 
 networks:
   backend:
