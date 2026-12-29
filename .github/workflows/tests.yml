@@ -59,3 +59,38 @@ jobs:
           path: |
             tests/performance-tests/reports/smoke-ci.txt
             server.log
+
+  # The same tests against the containers: checks Dockerfile and docker-compose.yml
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DB_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: grafana/setup-k6-action@v1
+      - run: npm ci
+
+      - run: docker compose up --build --detach --wait
+      - name: Functional and concurrency tests
+        run: npm test
+      - run: docker compose ps
+      - run: docker stats --no-stream
+      - name: The process must not run as root
+        run: test "$(docker compose exec -T web id -u)" != 0
+      - name: Data must survive recreation of the containers
+        run: |
+          curl -sf -H 'Content-Type: application/json' -d '{"title":"keep me"}' http://127.0.0.1:4567/api/travel-plans
+          docker compose down
+          docker compose up --detach --wait
+          curl -sf http://127.0.0.1:4567/api/travel-plans | grep 'keep me'
+      - if: always()
+        run: docker compose logs
+      - run: docker compose down --volumes
+
+      - name: k6 through the benchmark script
+        run: node tests/performance-tests/docker-bench.mjs smoke

@@ -9,3 +9,9 @@
 Адресу API можна змінити: `k6 run -e API_URL=http://127.0.0.1:4567 tests/smoke-test.js`.
 
 Підсумки зберігаються в папці `reports`. Під час тесту графіки видно на http://127.0.0.1:5665.
+
+## Застосунок у Docker
+
+`node docker-bench.mjs load` запускає контейнери, виконує той самий тест і записує
+`docker stats`. Замість `load` можна вказати `smoke`, `stress`, `spike` або `endurance`.
+Ліміти ресурсів і кеш задають змінні середовища `WEB_CPUS`, `DB_CPUS`, `CACHE_SIZE`.
