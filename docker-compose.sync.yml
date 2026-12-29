@@ -1,0 +1,12 @@
+# Синхронна фізична реплікація: COMMIT завершується, лише коли репліка записала
+# зміни на диск. Файл доповнює docker-compose.physical.yml:
+# docker compose -f docker-compose.yml -f docker-compose.physical.yml -f docker-compose.sync.yml up --build
+services:
+  web:
+    depends_on:
+      replica1:
+        condition: service_healthy # без репліки запис чекав би нескінченно
+
+  db:
+    environment:
+      SYNCHRONOUS_STANDBY_NAMES: FIRST 1 (replica1)
