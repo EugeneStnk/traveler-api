@@ -1,0 +1,1 @@
+{"status":"healthy","timestamp":"2026-12-29T17:25:56.961Z","uptime":222792,"database":{"status":"healthy","responseTime":0,"isolation":"repeatable read","retries":1532},"cache":{"size":0,"hits":0,"misses":0}}
