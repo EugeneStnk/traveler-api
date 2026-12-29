@@ -3,6 +3,7 @@
 name: traveler-api
 
 # Спільні налаштування обох серверів PostgreSQL
+# Порти назовні не відкрито: вони є лише в docker-compose.dev.yml
 x-postgres: &postgres
   image: postgres:17-alpine
   restart: unless-stopped
@@ -13,7 +14,7 @@ x-postgres: &postgres
     REPLICATION_USER: ${REPLICATION_USER:-repuser}
     REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?set REPLICATION_PASSWORD in .env}
   networks:
-    - backend
+    - replication
   healthcheck:
     # Через TCP: під час ініціалізації база відповідає лише через сокет
     test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
@@ -88,8 +89,9 @@ services:
       - ./db/migrations:/docker-entrypoint-migrations:ro
       - ./db/replications/publisher:/docker-entrypoint-replications:ro
       - ./db/replications/common:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    networks:
+      - backend
+      - replication
 
   # Репліка (subscriber): отримує зміни від db
   replica1:
@@ -99,8 +101,6 @@ services:
       - ./db/migrations:/docker-entrypoint-migrations:ro
       - ./db/replications/subscriber:/docker-entrypoint-replications:ro
       - ./db/replications/common:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "127.0.0.1:${REPLICA1_PORT:-55432}:5432"
     depends_on:
       db:
         condition: service_healthy
@@ -110,4 +110,6 @@ volumes:
   replica1data:
 
 networks:
-  backend:
+  backend: # web <-> db
+  replication: # db <-> репліки; застосунок цієї мережі не бачить
+    internal: true # без виходу в інтернет
