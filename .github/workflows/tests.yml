@@ -1,0 +1,61 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/traveler
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: grafana/setup-k6-action@v1
+
+      - run: npm ci
+      - run: npm run db:init
+
+      - name: Start the API
+        run: |
+          npm start > server.log 2>&1 &
+          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:4567/health
+
+      - name: Functional and concurrency tests
+        run: npm test
+
+      # k6 exits with an error if a threshold is exceeded, and the job fails
+      - name: k6 smoke test
+        working-directory: tests/performance-tests
+        shell: bash # enables pipefail, so tee does not hide a k6 failure
+        run: k6 run tests/smoke-test.js | tee reports/smoke-ci.txt
+
+      - name: Keep k6 results and the server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-results
+          path: |
+            tests/performance-tests/reports/smoke-ci.txt
+            server.log
