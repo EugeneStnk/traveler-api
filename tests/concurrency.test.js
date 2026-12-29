@@ -95,3 +95,33 @@ test('moving a location shifts its neighbours', async () => {
   assert.equal(locations[0].id, last.id);
   assert.equal(new Set(locations.map((l) => l.visit_order)).size, locations.length);
 });
+
+test('cached plan is never outdated after a change is confirmed', async () => {
+  // Readers constantly refill the cache while one user edits the plan
+  let editing = true;
+  const readers = parallel(10, async () => {
+    while (editing) await getPlan();
+  });
+  try {
+    for (let i = 0; i < 100; i++) {
+      const { version } = await getPlan();
+      const saved = await api('PUT', `/api/travel-plans/${planId}`, {
+        title: `Edit ${i}`,
+        version,
+      });
+      assert.equal(saved.status, 200);
+      assert.equal((await getPlan()).title, `Edit ${i}`);
+
+      const added = await api('POST', `/api/travel-plans/${planId}/locations`, {
+        name: `Cached ${i}`,
+      });
+      const has = async () => (await getPlan()).locations.some((l) => l.id === added.body.id);
+      assert.equal(await has(), true);
+      await api('DELETE', `/api/locations/${added.body.id}`);
+      assert.equal(await has(), false);
+    }
+  } finally {
+    editing = false;
+    await readers;
+  }
+});

@@ -99,6 +99,18 @@
                   "$ref": "#/components/schemas/TravelPlanDetails"
                 }
               }
+            },
+            "headers": {
+              "X-Cache": {
+                "description": "HIT if the plan was taken from the cache",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "HIT",
+                    "MISS"
+                  ]
+                }
+              }
             }
           },
           "404": {
@@ -762,6 +774,21 @@
               "responseTime": {
                 "type": "number",
                 "description": "Database response time in milliseconds"
+              }
+            }
+          },
+          "cache": {
+            "type": "object",
+            "description": "LRU cache of travel plans since the start of the server",
+            "properties": {
+              "size": {
+                "type": "integer"
+              },
+              "hits": {
+                "type": "integer"
+              },
+              "misses": {
+                "type": "integer"
               }
             }
           }

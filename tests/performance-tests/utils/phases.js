@@ -49,7 +49,8 @@ export function currentPhase(phases) {
   return phase ? phase.id : 'ramp';
 }
 
-export function summarize(testName, phases, data) {
+export function summarize(defaultName, phases, data) {
+  const testName = __ENV.RESULT || defaultName; // RESULT задає run.bat
   const rows = phases.map((phase) => {
     const { id, name, users, from, to } = phase;
     const duration = data.metrics[`http_req_duration{phase:${id}}`]?.values ?? {};

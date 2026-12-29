@@ -11,6 +11,7 @@ import { ENDPOINTS, DEFAULT_HEADERS } from '../config/endpoints.js';
 // Кастомні метрики
 export const errorRate = new Rate('api_errors');
 export const conflictRate = new Rate('optimistic_lock_conflicts');
+export const cacheHitRate = new Rate('plan_cache_hits');
 
 // Етап тесту, яким позначаються запити (див. utils/phases.js)
 let getPhase = null;
@@ -58,6 +59,12 @@ export function makeRequest(method, url, body = null, expectedStatuses = [200], 
     errorRate.add(1);
   } else {
     errorRate.add(0);
+  }
+
+  // Сервер повідомляє, чи план узято з кешу
+  const cacheStatus = response.headers?.['X-Cache'];
+  if (cacheStatus) {
+    cacheHitRate.add(cacheStatus === 'HIT');
   }
 
   // Трекінг конфліктів залишається як є. Він буде спрацьовувати, але не викликатиме помилку.

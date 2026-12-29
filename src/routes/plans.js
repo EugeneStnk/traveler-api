@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool, withTransaction, buildSet } from '../db.js';
 import { notFound, versionConflict } from '../errors.js';
+import { getCached, invalidate } from '../plan-cache.js';
 import {
   PLAN_COLUMNS,
   LOCATION_COLUMNS,
@@ -43,7 +44,7 @@ plansRouter.post('/', async (req, res) => {
 
 // The plan and its locations are read by a single statement, i.e. from one
 // snapshot, so the answer never mixes states "before" and "after" someone's edit.
-plansRouter.get('/:id', async (req, res) => {
+async function readPlan(id) {
   const { rows } = await pool.query(
     `SELECT p.*,
             COALESCE(
@@ -53,9 +54,9 @@ plansRouter.get('/:id', async (req, res) => {
             ) AS locations
      FROM travel_plans p
      WHERE p.id = $1`,
-    [req.params.id],
+    [id],
   );
-  if (rows.length === 0) throw notFound('Travel plan');
+  if (rows.length === 0) return undefined;
 
   const toIso = (value) => value && new Date(value).toISOString();
   const [plan] = rows;
@@ -65,7 +66,15 @@ plansRouter.get('/:id', async (req, res) => {
     departure_date: toIso(l.departure_date),
     created_at: toIso(l.created_at),
   }));
-  res.json(plan);
+  return JSON.stringify(plan);
+}
+
+// The cache keeps ready JSON text, so a hit costs neither SQL nor serialization.
+plansRouter.get('/:id', async (req, res) => {
+  const id = req.params.id.toLowerCase();
+  const { value, hit } = await getCached(id, () => readPlan(id));
+  if (value === undefined) throw notFound('Travel plan');
+  res.set('X-Cache', hit ? 'HIT' : 'MISS').type('json').send(value);
 });
 
 // Problem 1: optimistic locking. The version check and the write are one atomic
@@ -89,6 +98,7 @@ plansRouter.put('/:id', async (req, res) => {
     if (current.rows.length === 0) throw notFound('Travel plan');
     throw versionConflict('Travel plan', current.rows[0].version);
   }
+  invalidate(rows[0].id);
   res.json(rows[0]);
 });
 
@@ -97,6 +107,7 @@ plansRouter.delete('/:id', async (req, res) => {
     req.params.id,
   ]);
   if (rowCount === 0) throw notFound('Travel plan');
+  invalidate(req.params.id.toLowerCase());
   res.status(204).end();
 });
 
@@ -119,5 +130,6 @@ plansRouter.post('/:id/locations', async (req, res) => {
     );
     return rows[0];
   });
+  invalidate(location.travel_plan_id);
   res.status(201).json(location);
 });

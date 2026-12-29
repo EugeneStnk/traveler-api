@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool, withTransaction, buildSet } from '../db.js';
 import { notFound, versionConflict } from '../errors.js';
+import { invalidate } from '../plan-cache.js';
 import {
   LOCATION_COLUMNS,
   checkId,
@@ -79,13 +80,16 @@ locationsRouter.put('/:id', async (req, res) => {
     data.visit_order === undefined
       ? await updateLocation(pool, id, data)
       : await withTransaction((client) => moveLocation(client, id, data));
+  invalidate(location.travel_plan_id);
   res.json(location);
 });
 
 locationsRouter.delete('/:id', async (req, res) => {
-  const { rowCount } = await pool.query('DELETE FROM locations WHERE id = $1', [
-    req.params.id,
-  ]);
-  if (rowCount === 0) throw notFound('Location');
+  const { rows } = await pool.query(
+    'DELETE FROM locations WHERE id = $1 RETURNING travel_plan_id',
+    [req.params.id],
+  );
+  if (rows.length === 0) throw notFound('Location');
+  invalidate(rows[0].travel_plan_id);
   res.status(204).end();
 });
