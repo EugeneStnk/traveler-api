@@ -1,0 +1,4 @@
+Memory of the server process (node src/server.js) during the endurance test
+start        2026-12-29 02:19:34  pid 2512  working set    61,0 MB  private    77,6 MB
+after 15 min 2026-12-29 02:34:35  pid 2512  working set   121,8 MB  private   142,6 MB
+end          2026-12-29 02:51:15  pid 2512  working set   177,5 MB  private   213,0 MB
