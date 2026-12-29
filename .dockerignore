@@ -1,0 +1,5 @@
+# В образ потрібні лише package*.json і src, решта ігнорується
+*
+!package.json
+!package-lock.json
+!src

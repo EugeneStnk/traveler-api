@@ -6,7 +6,30 @@ REST API для колаборативного планування подоро
 
 Стек: Node.js 22+, Express 5, PostgreSQL 14+ (драйвер `pg`, без ORM), zod, Hurl.
 
-## Запуск
+## Запуск у Docker
+
+Потрібен лише [Docker Desktop](https://docs.docker.com/desktop/) (або Docker Engine у Linux).
+
+```cmd
+copy .env.example .env
+docker compose up --build
+```
+
+Перед запуском вкажіть у `.env` пароль `DB_PASSWORD`. Порт 4567 має бути вільним.
+Перевірка: http://localhost:4567/health.
+
+| Команда | Дія |
+|---|---|
+| `docker compose ps` | стан контейнерів |
+| `docker compose logs -f web` | журнал застосунку |
+| `docker stats` | споживання ресурсів |
+| `docker compose down` | зупинити, дані залишаються в томі `pgdata` |
+| `docker compose down -v` | зупинити і **видалити дані** |
+
+Таблиці створюються під час першого запуску. Після зміни `docs/schema.sql` або пароля
+том `pgdata` треба створити заново.
+
+## Запуск без Docker
 
 Потрібні [Node.js](https://nodejs.org) 22.9 або новіший і [PostgreSQL](https://www.postgresql.org/download/).
 
@@ -58,6 +81,8 @@ npm test
 ## Структура
 
 ```
+Dockerfile, docker-compose.yml, .dockerignore
+           контейнеризація; docker-compose.dev.yml — доповнення для розробки
 docs/      OpenAPI-опис і схема БД (.sql, .mermeid, .png)
 scripts/   db-init.js — створення бази і таблиць
 src/       код застосунку
