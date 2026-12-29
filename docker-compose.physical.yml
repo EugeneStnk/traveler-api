@@ -1,6 +1,11 @@
 # Фізична (потокова) реплікація замість логічної. Перед зміною виду реплікації
 # треба видалити старі томи: docker compose down -v
 # docker compose -f docker-compose.yml -f docker-compose.physical.yml up --build
+x-standby: &standby
+  user: postgres # pg_basebackup має створити файли від імені користувача postgres
+  entrypoint: ["bash", "/docker-entrypoint-replications/start.sh"]
+  command: ["postgres", "-c", "hot_standby=on"] # дозволяє читати з репліки
+
 services:
   db:
     command:
@@ -16,13 +21,15 @@ services:
     volumes:
       - ./db/replications/physical/primary:/docker-entrypoint-replications:ro
 
+  # Міграції не потрібні: таблиці й користувачі копіюються разом із сервером
   replica1:
-    user: postgres # pg_basebackup має створити файли від імені користувача postgres
-    entrypoint: ["bash", "/docker-entrypoint-replications/start.sh"]
-    command: ["postgres", "-c", "hot_standby=on"] # дозволяє читати з репліки
-    environment:
-      REPLICA_NAME: replica1
-    # Міграції не потрібні: таблиці й користувачі копіюються разом із сервером
+    <<: *standby
     volumes: !override
       - replica1data:/var/lib/postgresql/data
+      - ./db/replications/physical/replica:/docker-entrypoint-replications:ro
+
+  replica2:
+    <<: *standby
+    volumes: !override
+      - replica2data:/var/lib/postgresql/data
       - ./db/replications/physical/replica:/docker-entrypoint-replications:ro

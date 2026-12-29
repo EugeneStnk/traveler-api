@@ -1,13 +1,13 @@
-# Повний стек: застосунок, головна база даних та її логічна репліка.
+# Повний стек: застосунок, головна база даних та дві її логічні репліки.
 # Запуск: створити .env за зразком .env.example і виконати docker compose up --build
 name: traveler-api
 
-# Спільні налаштування обох серверів PostgreSQL
+# Спільні налаштування усіх серверів PostgreSQL
 # Порти назовні не відкрито: вони є лише в docker-compose.dev.yml
 x-postgres: &postgres
   image: postgres:17-alpine
   restart: unless-stopped
-  environment:
+  environment: &postgres-environment
     POSTGRES_USER: ${DB_USER:-traveler}
     POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     POSTGRES_DB: ${DB_NAME:-traveler}
@@ -34,6 +34,12 @@ x-postgres: &postgres
       max-file: "3"
   security_opt:
     - no-new-privileges:true
+
+x-replica: &replica
+  <<: *postgres
+  depends_on:
+    db:
+      condition: service_healthy
 
 services:
   # REST API на Node.js
@@ -93,21 +99,33 @@ services:
       - backend
       - replication
 
-  # Репліка (subscriber): отримує зміни від db
+  # Репліки (subscriber): кожна отримує зміни від db через власний слот
   replica1:
-    <<: *postgres
+    <<: *replica
+    environment:
+      <<: *postgres-environment
+      REPLICA_NAME: replica1
     volumes:
       - replica1data:/var/lib/postgresql/data
       - ./db/migrations:/docker-entrypoint-migrations:ro
       - ./db/replications/subscriber:/docker-entrypoint-replications:ro
       - ./db/replications/common:/docker-entrypoint-initdb.d:ro
-    depends_on:
-      db:
-        condition: service_healthy
+
+  replica2:
+    <<: *replica
+    environment:
+      <<: *postgres-environment
+      REPLICA_NAME: replica2
+    volumes:
+      - replica2data:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-migrations:ro
+      - ./db/replications/subscriber:/docker-entrypoint-replications:ro
+      - ./db/replications/common:/docker-entrypoint-initdb.d:ro
 
 volumes:
   pgdata: # дані бази зберігаються між перезапусками контейнерів
   replica1data:
+  replica2data:
 
 networks:
   backend: # web <-> db

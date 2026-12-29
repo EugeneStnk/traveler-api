@@ -1,5 +1,5 @@
 # Доповнення для розробки: код береться з папки src, сервер перезапускається після змін,
-# а бази доступні з цього комп'ютера: db на порту 5433, репліка на 55432.
+# а бази доступні з цього комп'ютера: db на порту 5433, репліки на 55432 і 55433.
 # docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 services:
   web:
@@ -18,3 +18,9 @@ services:
       - backend # порти контейнерів з мережі internal не публікуються
     ports:
       - "127.0.0.1:${REPLICA1_PORT:-55432}:5432"
+
+  replica2:
+    networks:
+      - backend
+    ports:
+      - "127.0.0.1:${REPLICA2_PORT:-55433}:5432"
