@@ -1,4 +1,4 @@
-import { pool } from '../db.js';
+import { dbStats, pool } from '../db.js';
 import { cacheStats } from '../plan-cache.js';
 
 export async function health(req, res) {
@@ -13,7 +13,7 @@ export async function health(req, res) {
     status,
     timestamp: new Date().toISOString(),
     uptime: Math.round(process.uptime() * 1000),
-    database: { status, responseTime: Math.round(performance.now() - started) },
+    database: { status, responseTime: Math.round(performance.now() - started), ...dbStats },
     cache: cacheStats,
   });
 }

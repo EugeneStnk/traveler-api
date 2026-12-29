@@ -1,4 +1,11 @@
+const ISOLATION_LEVELS = ['read committed', 'repeatable read', 'serializable'];
+const isolation = (process.env.DB_ISOLATION ?? 'read committed').trim().toLowerCase();
+if (!ISOLATION_LEVELS.includes(isolation)) {
+  throw new Error(`DB_ISOLATION must be one of: ${ISOLATION_LEVELS.join(', ')}`);
+}
+
 export const config = {
+  isolation,
   databaseUrl:
     process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5432/traveler',
   port: Number(process.env.PORT ?? 4567),

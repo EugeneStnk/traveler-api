@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pool, withTransaction, buildSet } from '../db.js';
+import { query, withTransaction, buildSet } from '../db.js';
 import { notFound, versionConflict } from '../errors.js';
 import { getCached, invalidate } from '../plan-cache.js';
 import {
@@ -26,7 +26,7 @@ function insertSql(table, columns, data) {
 }
 
 plansRouter.get('/', async (req, res) => {
-  const { rows } = await pool.query(
+  const { rows } = await query(
     `SELECT p.*,
             (SELECT COUNT(*)::int FROM locations l WHERE l.travel_plan_id = p.id)
               AS location_count
@@ -38,14 +38,14 @@ plansRouter.get('/', async (req, res) => {
 
 plansRouter.post('/', async (req, res) => {
   const data = parseBody(createPlanSchema, req.body);
-  const { rows } = await pool.query(insertSql('travel_plans', PLAN_COLUMNS, data));
+  const { rows } = await query(insertSql('travel_plans', PLAN_COLUMNS, data));
   res.status(201).json(rows[0]);
 });
 
 // The plan and its locations are read by a single statement, i.e. from one
 // snapshot, so the answer never mixes states "before" and "after" someone's edit.
 async function readPlan(id) {
-  const { rows } = await pool.query(
+  const { rows } = await query(
     `SELECT p.*,
             COALESCE(
               (SELECT json_agg(l ORDER BY l.visit_order)
@@ -83,7 +83,7 @@ plansRouter.put('/:id', async (req, res) => {
   const { version, ...data } = parseBody(updatePlanSchema, req.body);
   const params = [req.params.id, version];
   const set = buildSet(PLAN_COLUMNS, data, params);
-  const { rows } = await pool.query(
+  const { rows } = await query(
     `UPDATE travel_plans
      SET ${[...set, 'version = version + 1'].join(', ')}
      WHERE id = $1 AND version = $2
@@ -92,7 +92,7 @@ plansRouter.put('/:id', async (req, res) => {
   );
   if (rows.length === 0) {
     // 0 rows affected: either there is no such plan or the version is outdated
-    const current = await pool.query('SELECT version FROM travel_plans WHERE id = $1', [
+    const current = await query('SELECT version FROM travel_plans WHERE id = $1', [
       req.params.id,
     ]);
     if (current.rows.length === 0) throw notFound('Travel plan');
@@ -103,7 +103,7 @@ plansRouter.put('/:id', async (req, res) => {
 });
 
 plansRouter.delete('/:id', async (req, res) => {
-  const { rowCount } = await pool.query('DELETE FROM travel_plans WHERE id = $1', [
+  const { rowCount } = await query('DELETE FROM travel_plans WHERE id = $1', [
     req.params.id,
   ]);
   if (rowCount === 0) throw notFound('Travel plan');

@@ -774,6 +774,14 @@
               "responseTime": {
                 "type": "number",
                 "description": "Database response time in milliseconds"
+              },
+              "isolation": {
+                "type": "string",
+                "description": "Default transaction isolation level"
+              },
+              "retries": {
+                "type": "integer",
+                "description": "Transactions repeated because of parallel changes"
               }
             }
           },

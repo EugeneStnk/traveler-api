@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pool, withTransaction, buildSet } from '../db.js';
+import { query, withTransaction, buildSet } from '../db.js';
 import { notFound, versionConflict } from '../errors.js';
 import { invalidate } from '../plan-cache.js';
 import {
@@ -78,14 +78,14 @@ locationsRouter.put('/:id', async (req, res) => {
   const { id } = req.params;
   const location =
     data.visit_order === undefined
-      ? await updateLocation(pool, id, data)
+      ? await updateLocation({ query }, id, data)
       : await withTransaction((client) => moveLocation(client, id, data));
   invalidate(location.travel_plan_id);
   res.json(location);
 });
 
 locationsRouter.delete('/:id', async (req, res) => {
-  const { rows } = await pool.query(
+  const { rows } = await query(
     'DELETE FROM locations WHERE id = $1 RETURNING travel_plan_id',
     [req.params.id],
   );
