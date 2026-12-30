@@ -11,6 +11,18 @@ const compose = (...args) =>
   execFileSync('docker', ['compose', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const replicas = compose('ps', '--services').trim().split(/\r?\n/).filter((name) => name.startsWith('replica'));
 
+/** Чекає, поки репліка прийматиме підключення: start --wait є не в усіх версіях Compose. */
+async function ready(name) {
+  for (let i = 0; i < 60; i++) {
+    try {
+      return compose('exec', '-T', name, 'pg_isready', '-h', '127.0.0.1');
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  throw new Error(`${name} не запустилася за 30 с`);
+}
+
 async function attempt(step, method) {
   const started = performance.now();
   const body = method === 'POST' ? JSON.stringify({ title: 'Синхронний запис' }) : undefined;
@@ -31,7 +43,8 @@ try {
   compose('stop', ...replicas);
   rows.push(await attempt('репліки зупинено', 'GET'), await attempt('репліки зупинено', 'POST'));
 } finally {
-  compose('start', '--wait', ...replicas);
+  compose('start', ...replicas);
+  await Promise.all(replicas.map(ready));
 }
 rows.push(await attempt('репліки знову працюють', 'POST'));
 console.table(rows);
