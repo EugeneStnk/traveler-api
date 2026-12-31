@@ -84,7 +84,10 @@ async function createTables(map, stillLocked) {
   const states = await Promise.all(
     SHARD_KEYS.map((key) =>
       withClient(map[key], map[key].database, async (db) => {
-        const { rows } = await db.query("SELECT to_regclass('travel_plans') IS NOT NULL AS ready");
+        const { rows } = await db.query(
+          // Without the tables of plans the data may be in JSONB: npm run shard:storage
+          "SELECT coalesce(to_regclass('travel_plans'), to_regclass('storage_info')) IS NOT NULL AS ready",
+        );
         return rows[0].ready;
       }),
     ),

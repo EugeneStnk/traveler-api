@@ -55,6 +55,7 @@ services:
       DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
       CACHE_SIZE: ${CACHE_SIZE:-1000}
       DB_ISOLATION: ${DB_ISOLATION:-read committed}
+      STORAGE: ${STORAGE:-relational} # має збігатися з позначкою в базі
     ports:
       - "127.0.0.1:${APP_PORT:-4567}:4567" # доступ лише з цього комп'ютера
     depends_on:
@@ -75,6 +76,28 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+
+  # Для npm run storage:docker, разом зі стеком не запускається
+  tools:
+    profiles: [tools]
+    build:
+      context: .
+      target: tools
+    init: true
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-traveler}:${DB_PASSWORD:?set DB_PASSWORD in .env}@db:5432/${DB_NAME:-traveler}
+      STORAGE_REPLICAS: replica1,replica2 # логічна реплікація не переносить структуру таблиць
+    volumes:
+      - ./src:/app/src:ro
+      - ./scripts:/app/scripts:ro
+      - ./db:/app/db:ro
+    networks:
+      - replication
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # Головна база (publisher): приймає всі запити застосунку
   db:

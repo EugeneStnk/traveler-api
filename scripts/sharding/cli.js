@@ -1,10 +1,12 @@
 import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
 import { parseServers } from '../../src/config.js';
+import { CHANGES } from '../storage/sql.js';
 import { init } from './init.js';
 import { CommandError, exclusive, syncStores } from './lib.js';
 import { cleanup, move, showMap } from './move.js';
 import { resolvePrepared, runSql, showPrepared } from './sql.js';
+import { storage } from './storage.js';
 
 const USAGE = `Commands:
   npm run shard:sql -- file.sql              run the file in all 16 databases or in none
@@ -13,6 +15,7 @@ const USAGE = `Commands:
   npm run shard:move -- db_5 --abort         undo a move interrupted before the switch
   npm run shard:cleanup -- db_5              drop the copy left on the old server
   npm run shard:map [-- sync]                show the map; sync the registry and mapping.json
+  npm run shard:storage -- status | to-jsonb | to-relational | drop-old   tables or JSONB
   npm run shard:init                         create what is missing: roles, databases, tables`;
 
 const commands = {
@@ -35,6 +38,8 @@ const commands = {
     return exclusive((stillLocked) => move(database, target, stillLocked, { abort }));
   },
   cleanup: ([database]) => (database ? exclusive(() => cleanup(database)) : usage()),
+  storage: ([action = 'status']) =>
+    ['status', ...CHANGES].includes(action) ? storage(action) : usage(),
   async map([action]) {
     if (action === 'sync') await exclusive(syncStores);
     await showMap();

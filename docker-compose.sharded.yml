@@ -92,6 +92,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
       CACHE_SIZE: ${CACHE_SIZE:-1000}
       DB_ISOLATION: ${DB_ISOLATION:-read committed}
+      STORAGE: ${STORAGE:-relational} # має збігатися з позначкою в базах
       # Пошук адреси зупиненого сервера триває кілька секунд і займає потік. Потоків має бути
       # не менше, ніж з'єднань (16 баз по 5 і 4 копії реєстру), щоб решта баз не чекала
       UV_THREADPOOL_SIZE: 96

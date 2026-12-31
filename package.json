@@ -19,8 +19,12 @@
     "shard:move": "node scripts/shard.js move",
     "shard:cleanup": "node scripts/shard.js cleanup",
     "shard:map": "node scripts/shard.js map",
+    "shard:storage": "node scripts/shard.js storage",
+    "storage": "node --env-file-if-exists=.env scripts/storage/cli.js",
+    "storage:docker": "node scripts/storage/docker.js",
     "test:sharding": "node tests/sharding/run.mjs",
-    "test:monitoring": "node tests/monitoring/run.mjs"
+    "test:monitoring": "node tests/monitoring/run.mjs",
+    "test:storage": "node tests/storage/run.mjs"
   },
   "dependencies": {
     "express": "^5.3.0",
