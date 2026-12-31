@@ -1,22 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import pg from 'pg';
 import { config } from './config.js';
-
-// DECIMAL -> JS number (precision here is at most 10-11 digits, so it is safe).
-pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number);
-// DATE -> plain 'YYYY-MM-DD' string, without time zone shifts.
-pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
-
-export const pool = new pg.Pool({
-  connectionString: config.databaseUrl,
-  max: config.poolSize,
-  connectionTimeoutMillis: 5000,
-  // A space inside a value of the PostgreSQL "options" parameter must be escaped
-  options: `-c default_transaction_isolation=${config.isolation.replace(' ', '\\ ')}`,
-});
-
-// Without a handler, a dropped idle connection would crash the process.
-pool.on('error', (err) => console.error('PostgreSQL pool error:', err.message));
+import { createPool } from './pool.js';
+import { SHARD_KEYS, shardKey } from './shard-map.js';
+import { closeShards, onShard, refreshMap } from './shards.js';
 
 const MAX_ATTEMPTS = 100;
 export const dbStats = { isolation: config.isolation, retries: 0 };
@@ -47,16 +33,7 @@ async function withRetry(fn) {
   }
 }
 
-/** A single statement outside of an explicit transaction. */
-export const query = (text, values) => withRetry(() => pool.query(text, values));
-
-/**
- * Runs fn(client) inside a transaction: COMMIT on success, ROLLBACK on error.
- * fn may be called several times, so it must not have side effects outside the DB.
- */
-export const withTransaction = (fn) => withRetry(() => runTransaction(fn));
-
-async function runTransaction(fn) {
+async function runTransaction(pool, fn) {
   const client = await pool.connect();
   let broken;
   try {
@@ -73,6 +50,35 @@ async function runTransaction(fn) {
     client.release(broken);
   }
 }
+
+/** `usePool(fn)` calls fn(pool) with the pool of the needed database. */
+const database = (usePool) => ({
+  /** A single statement outside of an explicit transaction. */
+  query: (text, values) => withRetry(() => usePool((pool) => pool.query(text, values))),
+  /**
+   * Runs fn(client) inside a transaction: COMMIT on success, ROLLBACK on error.
+   * fn may be called several times, so it must not have side effects outside the DB.
+   */
+  withTransaction: (fn) => withRetry(() => usePool((pool) => runTransaction(pool, fn))),
+});
+
+/** The only pool when sharding is off. */
+export const pool = config.sharding
+  ? null
+  : createPool({ connectionString: config.databaseUrl, max: config.poolSize });
+
+const databases = pool
+  ? { all: database((fn) => fn(pool)) }
+  : Object.fromEntries(SHARD_KEYS.map((key) => [key, database((fn) => onShard(key, fn))]));
+
+/** The database that holds the plan or the location with this id. */
+export const dbFor = (id) => databases.all ?? databases[shardKey(id)];
+
+/** Every database: one, or sixteen if sharding is on. */
+export const allDbs = Object.values(databases);
+
+export const openDb = () => (pool ? undefined : refreshMap());
+export const closeDb = () => (pool ? pool.end() : closeShards());
 
 /**
  * Builds the "a = $1, b = $2" part of an UPDATE from the fields that were sent.
