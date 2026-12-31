@@ -10,6 +10,11 @@ export const HOSTS = [process.env.TEST_HOST, process.env.TEST_HOST2];
 export const SERVERS = ['postgres_00', 'postgres_01', 'postgres_02', 'postgres_03'];
 export const KEYS = [...'0123456789abcdef'];
 export const TOOLS = `${PROJECT}-tools`; // постійний контейнер: compose run додає кілька секунд
+/** Де лежать дані: таблиці або представлення, які показують документи JSONB рядками таблиць. */
+export const JSONB = process.env.STORAGE === 'jsonb';
+export const PLANS = JSONB ? 'documents_as_plans' : 'travel_plans';
+export const LOCATIONS = JSONB ? 'documents_as_locations' : 'locations';
+export const PLAN_TABLE = JSONB ? 'travel_plan_documents' : 'travel_plans';
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const container = (service) => `${PROJECT}-${service}-1`;
 export const docker = async (...args) => (await run('docker', args, { maxBuffer: 1e8 })).stdout;

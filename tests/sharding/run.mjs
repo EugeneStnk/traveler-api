@@ -4,6 +4,7 @@
  *   npm run test:sharding
  *   npm run test:sharding -- --only=move,registry
  *   npm run test:sharding -- --only=load --rows=20000
+ *   npm run test:sharding -- --storage=jsonb   ті самі тести після міграції на JSONB
  *   npm run test:sharding -- --keep     не видаляти контейнери після тестів
  */
 import { spawn } from 'node:child_process';
@@ -15,7 +16,7 @@ import { parseArgs } from 'node:util';
 import { PROJECT, TOOLS, root } from './lib.mjs';
 
 const { values } = parseArgs({
-  options: { only: { type: 'string' }, rows: { type: 'string' }, keep: { type: 'boolean' } },
+  options: { only: { type: 'string' }, rows: { type: 'string' }, keep: { type: 'boolean' }, storage: { type: 'string' } },
 });
 const only = values.only?.split(',');
 const wanted = (name) => !only || only.includes(name);
@@ -43,6 +44,7 @@ const env = {
   TEST_HOST: `http://127.0.0.1:${port}`,
   TEST_HOST2: `http://127.0.0.1:${port2}`,
   MOVE_ROWS: values.rows ?? '0',
+  STORAGE: 'relational',
 };
 
 /** Запускає команду; з label вивід збирається і друкується разом. */
@@ -84,6 +86,12 @@ try {
   await compose('up', '--build', '--detach', '--wait');
   const user = process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
   await compose('run', '--detach', '--name', TOOLS, ...user, 'tools', 'sleep', 'infinity');
+  if (values.storage === 'jsonb') {
+    await run('docker', ['exec', TOOLS, 'node', 'scripts/sharding/cli.js', 'storage', 'to-jsonb']);
+    env.STORAGE = 'jsonb';
+    await compose('up', '--detach', '--wait', '--no-deps', 'web', 'web2');
+  }
+  if (wanted('storage')) await suite('storage');
 
   if (wanted('functional')) await Promise.all([functional('реєстр'), suite('sql-lexer')]);
   // По черзі: команди shard:* не працюють одночасно, а registry зупиняє сервер

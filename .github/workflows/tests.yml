@@ -60,6 +60,19 @@ jobs:
             tests/performance-tests/reports/smoke-ci.txt
             server.log
 
+  # Equal answers of both storages, the migration there and back, failures, the marker
+  storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:storage
+
   # The same tests against the containers, for every kind of replication
   docker:
     runs-on: ubuntu-24.04
@@ -98,6 +111,17 @@ jobs:
       - name: Writes must wait for a replica
         if: matrix.replication == 'sync'
         run: node tests/replication/sync-outage.mjs
+      - name: The same after the migration to JSONB
+        run: |
+          npm run storage:docker -- to-jsonb
+          export STORAGE=jsonb
+          docker compose up --detach --wait
+          npm test
+          node tests/replication/check.mjs
+          npm run storage:docker -- to-relational
+          export STORAGE=relational
+          docker compose up --detach --wait
+          node tests/replication/check.mjs
       - run: docker compose ps
       - run: docker stats --no-stream
       - name: The process must not run as root
@@ -124,12 +148,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        storage: [relational, jsonb]
+        group: [data, move]
         include:
           - group: data
-            suites: functional,placement,sql,file
+            suites: storage,functional,placement,sql,file
           - group: move
             suites: move,registry,load
-    name: sharding (${{ matrix.group }})
+    name: sharding (${{ matrix.group }}, ${{ matrix.storage }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -138,10 +164,10 @@ jobs:
           cache: npm
       - uses: grafana/setup-k6-action@v1
       - run: npm ci
-      - run: npm run test:sharding -- --only=${{ matrix.suites }}
+      - run: npm run test:sharding -- --only=${{ matrix.suites }} --storage=${{ matrix.storage }}
       - name: k6 through the benchmark script
         if: matrix.group == 'data'
-        run: node tests/performance-tests/docker-bench.mjs smoke --sharding=small
+        run: node tests/performance-tests/docker-bench.mjs smoke --sharding=small --storage=${{ matrix.storage }}
         env:
           DB_PASSWORD: ci-only-password
           REPLICATION_PASSWORD: ci-only-replication-password
@@ -154,7 +180,8 @@ jobs:
       fail-fast: false
       matrix:
         mode: [single, sharded]
-    name: monitoring (${{ matrix.mode }})
+        storage: [relational, jsonb]
+    name: monitoring (${{ matrix.mode }}, ${{ matrix.storage }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -163,4 +190,4 @@ jobs:
           cache: npm
       - run: npm ci
       # promtool check config, check rules and test rules, then the tests of the running stack
-      - run: npm run test:monitoring -- --mode=${{ matrix.mode }}
+      - run: npm run test:monitoring -- --mode=${{ matrix.mode }} --storage=${{ matrix.storage }}

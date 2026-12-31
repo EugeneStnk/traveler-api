@@ -1,7 +1,7 @@
 // Де лежать дані: план і його локації в одній базі, усі 16 баз використовуються.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { HOSTS, KEYS, api, container, docker, exec, health, readMap, sql } from './lib.mjs';
+import { HOSTS, KEYS, LOCATIONS, PLANS, PLAN_TABLE, api, container, docker, exec, health, readMap, sql } from './lib.mjs';
 
 const COUNT = 320; // імовірність, що хоча б одна база лишиться порожньою, - 2 на 100 млн
 const plans = [];
@@ -27,7 +27,7 @@ test('план і його локації лежать лише в базі св
         host,
         database,
         `SELECT p.id, l.id AS location, right(p.id::text, 1) AS last, right(l.id::text, 1) AS last_l
-         FROM travel_plans p JOIN locations l ON l.travel_plan_id = p.id
+         FROM ${PLANS} p JOIN ${LOCATIONS} l ON l.travel_plan_id = p.id
          WHERE p.title LIKE 'Placement %'`,
       );
       assert.ok(rows.length > 0, `${database} порожня`);
@@ -75,7 +75,7 @@ test('роль app не суперкористувач, не власник і �
   );
   const owned = await sql(host, database, "SELECT 1 FROM pg_class WHERE pg_get_userbyid(relowner) = 'app'");
   assert.equal(owned.length, 0);
-  for (const command of ['TRUNCATE locations', 'DROP TABLE locations', 'CREATE TABLE x (id int)']) {
+  for (const command of [`TRUNCATE ${PLAN_TABLE}`, `DROP TABLE ${PLAN_TABLE}`, 'CREATE TABLE x (id int)']) {
     await assert.rejects(exec(host, database, command, 'app'), /permission denied|must be owner/);
   }
   await assert.rejects(exec('postgres_00', 'registry', 'DELETE FROM shard_map', 'app'), /permission denied/);

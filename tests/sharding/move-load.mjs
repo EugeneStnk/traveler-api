@@ -8,7 +8,7 @@
  * одразу дають розбіжність. Наприкінці вміст бази звіряють з журналом усіх клієнтів.
  */
 import { randomUUID } from 'node:crypto';
-import { HOSTS, KEYS, api, exec, readMap, shardOk, sleep, sql, traces } from './lib.mjs';
+import { HOSTS, JSONB, KEYS, LOCATIONS, PLANS, PLAN_TABLE, api, exec, readMap, shardOk, sleep, sql, traces } from './lib.mjs';
 
 const CLIENTS = 40;
 const ROWS = Number(process.env.MOVE_ROWS ?? 0); // додаткові плани в db_5
@@ -95,8 +95,10 @@ const map = await readMap();
 const home = map[KEY].host;
 const away = home === 'postgres_01' ? 'postgres_02' : 'postgres_01';
 if (ROWS > 0) {
-  await exec(home, 'db_5', `INSERT INTO travel_plans (id, title, description)
-    SELECT (left(gen_random_uuid()::text, 35) || '${KEY}')::uuid, 'ballast', repeat('x', 200) FROM generate_series(1, ${ROWS})`);
+  const id = `(left(gen_random_uuid()::text, 35) || '${KEY}')::uuid`;
+  await exec(home, 'db_5', JSONB
+    ? `INSERT INTO travel_plan_documents (id, document) SELECT ${id}, jsonb_build_object('title', 'ballast', 'description', repeat('x', 200)) FROM generate_series(1, ${ROWS})`
+    : `INSERT INTO travel_plans (id, title, description) SELECT ${id}, 'ballast', repeat('x', 200) FROM generate_series(1, ${ROWS})`);
 }
 const own = await preparePlans();
 const working = Promise.all(own.map(client));
@@ -123,8 +125,8 @@ let total = 0;
 for (const key of KEYS) {
   const { host, database } = finalMap[key];
   const rows = await sql(host, database, `SELECT id, title, version,
-    (SELECT coalesce(json_agg(json_build_object('name', name)), '[]') FROM locations WHERE travel_plan_id = p.id) AS locations
-    FROM travel_plans p WHERE title <> 'ballast'`);
+    (SELECT coalesce(json_agg(json_build_object('name', name)), '[]') FROM ${LOCATIONS} WHERE travel_plan_id = p.id) AS locations
+    FROM ${PLANS} p WHERE title <> 'ballast'`);
   for (const plan of rows) {
     if (deleted.has(plan.id)) problems.push(`видалений план ${plan.id} знову в базі`);
     else if (!ledger.has(plan.id)) problems.push(`зайвий план ${plan.id} у ${database}`);
@@ -135,7 +137,7 @@ for (const key of KEYS) {
   total += rows.length;
 }
 if (ROWS > 0) {
-  const [{ count }] = await sql(finalMap[KEY].host, 'db_5', "SELECT count(*)::int FROM travel_plans WHERE title = 'ballast'");
+  const [{ count }] = await sql(finalMap[KEY].host, 'db_5', `SELECT count(*)::int FROM ${PLANS} WHERE title = 'ballast'`);
   if (count !== ROWS) problems.push(`додаткових планів ${count}, а має бути ${ROWS}`);
 }
 const left = await traces();
@@ -163,7 +165,7 @@ const cleaning = [...ledger.keys()];
 while (cleaning.length > 0) {
   await Promise.all(cleaning.splice(0, 50).map((id) => api('DELETE', `/travel-plans/${id}`)));
 }
-if (ROWS > 0) await exec(finalMap[KEY].host, 'db_5', "DELETE FROM travel_plans WHERE title = 'ballast'");
+if (ROWS > 0) await exec(finalMap[KEY].host, 'db_5', `DELETE FROM ${PLAN_TABLE} WHERE id IN (SELECT id FROM ${PLANS} WHERE title = 'ballast')`);
 if (problems.length > 0) {
   console.log(problems.slice(0, 20).join('\n'));
   console.log(`ПОМИЛКА: розбіжностей і невдалих запитів ${problems.length}`);

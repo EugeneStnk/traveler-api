@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 
 const API = `${process.env.TEST_HOST ?? 'http://127.0.0.1:4567'}/api`;
 const brief = process.argv.includes('--brief');
+const jsonb = process.env.STORAGE === 'jsonb';
 const TIMEOUT_MS = 30_000;
 const cwd = fileURLToPath(new URL('../../', import.meta.url));
 const run = promisify(execFile);
@@ -35,7 +36,7 @@ const hash = (table) =>
   `(SELECT count(*) || '|' || coalesce(left(md5(string_agg(t::text, ',' ORDER BY id)), 12), '-') FROM ${table} t)`;
 /** Кількість рядків і контрольна сума кожної таблиці. */
 const contents = async (service) =>
-  (await sql(service, `SELECT ${hash('travel_plans')}, ${hash('locations')}`))[0];
+  (await sql(service, `SELECT ${hash(jsonb ? 'travel_plan_documents' : 'travel_plans')}, ${hash(jsonb ? 'documents_as_locations' : 'locations')}`))[0];
 
 const { stdout } = await run('docker', ['compose', 'ps', '--services', '--status', 'running'], { cwd });
 const replicas = stdout.trim().split(/\r?\n/).filter((name) => name.startsWith('replica')).sort();
@@ -83,7 +84,7 @@ async function showDetails() {
   console.log(`Останній план на ${replicas[0]}:`);
   console.table(
     (await sql(replicas[0], `SELECT p.title, p.budget, p.version, l.visit_order, l.name
-       FROM travel_plans p JOIN locations l ON l.travel_plan_id = p.id WHERE p.id = '${plan.id}' ORDER BY 4`))
+       FROM ${jsonb ? 'documents_as_plans' : 'travel_plans'} p JOIN ${jsonb ? 'documents_as_locations' : 'locations'} l ON l.travel_plan_id = p.id WHERE p.id = '${plan.id}' ORDER BY 4`))
       .map(([title, budget, version, order, location]) => ({ title, budget, version, order, location })),
   );
 
@@ -101,7 +102,7 @@ async function showDetails() {
   const features = {};
   for (const name of replicas) {
     const [[physical, ddl]] = await sql(name, "SELECT pg_is_in_recovery(), to_regclass('ddl_probe') IS NOT NULL");
-    const writable = await sql(name, "BEGIN; INSERT INTO travel_plans (title) VALUES ('probe'); ROLLBACK").then(
+    const writable = await sql(name, 'BEGIN; CREATE TABLE write_probe (id int); ROLLBACK').then(
       () => true,
       (err) => {
         if (!/read-only transaction/.test(err.stderr)) throw err;

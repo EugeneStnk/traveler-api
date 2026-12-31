@@ -1,7 +1,7 @@
 // shard:move: перенесення, збої в кожній точці та повторний запуск.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { HOSTS, TOOLS, api, createPlanIn, docker, exec, health, readMap, shard, shardOk, sql, traces, whereIs } from './lib.mjs';
+import { HOSTS, PLANS, PLAN_TABLE, TOOLS, api, createPlanIn, docker, exec, health, readMap, shard, shardOk, sql, traces, whereIs } from './lib.mjs';
 
 let plan;
 let ballast;
@@ -15,7 +15,7 @@ after(() => Promise.all([plan, ballast].map(({ id }) => api('DELETE', `/travel-p
 const location = async () => (await readMap())['5'];
 const other = (host) => (host === 'postgres_01' ? 'postgres_02' : 'postgres_01');
 const canRead = async (host) =>
-  (await sql(host, 'db_5', "SELECT has_table_privilege('app', 'travel_plans', 'SELECT') AS yes"))[0].yes;
+  (await sql(host, 'db_5', `SELECT has_table_privilege('app', '${PLAN_TABLE}', 'SELECT') AS yes`))[0].yes;
 
 /** Записує в план через API і перевіряє, що зміна справді в базі, вказаній у мапі. */
 async function writeAndCheck(host = HOSTS[0]) {
@@ -23,7 +23,7 @@ async function writeAndCheck(host = HOSTS[0]) {
   const title = `Moving ${Date.now()}`;
   const saved = await api('PUT', `/travel-plans/${plan.id}`, { title, version: current.version }, host);
   assert.equal(saved.status, 200);
-  const [row] = await sql((await location()).host, 'db_5', `SELECT title FROM travel_plans WHERE id = '${plan.id}'`);
+  const [row] = await sql((await location()).host, 'db_5', `SELECT title FROM ${PLANS} WHERE id = '${plan.id}'`);
   assert.equal(row.title, title);
 }
 
@@ -121,7 +121,7 @@ for (const point of ['move-registry-changed', 'move-map-changed', 'move-committe
     await new Promise((resolve) => setTimeout(resolve, 500));
     await shardOk('move', 'db_5', to);
     assert.equal((await writing).status, 200);
-    const [saved] = await sql(to, 'db_5', `SELECT title FROM travel_plans WHERE id = '${plan.id}'`);
+    const [saved] = await sql(to, 'db_5', `SELECT title FROM ${PLANS} WHERE id = '${plan.id}'`);
     assert.equal(saved.title, title);
     await checkMoved(host, to, version + 1);
     assert.match(await shardOk('map'), /db_5/);
@@ -132,7 +132,7 @@ for (const point of ['move-registry-changed', 'move-map-changed', 'move-committe
 
 test('довга транзакція клієнта не зупиняє інших надовго: блокування має lock_timeout', async () => {
   const start = await location();
-  const long = exec(start.host, 'db_5', 'BEGIN; SELECT count(*) FROM travel_plans; SELECT pg_sleep(4); COMMIT');
+  const long = exec(start.host, 'db_5', `BEGIN; SELECT count(*) FROM ${PLAN_TABLE}; SELECT pg_sleep(4); COMMIT`);
   await new Promise((resolve) => setTimeout(resolve, 700));
   const moving = shardOk('move', 'db_5', other(start.host));
   let slowest = 0;

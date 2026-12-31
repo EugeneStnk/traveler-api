@@ -3,6 +3,7 @@
  * traveler-monitoring-sharded: власні томи, порти і випадкові паролі.
  *   npm run test:monitoring
  *   npm run test:monitoring -- --mode=sharded     лише один режим
+ *   npm run test:monitoring -- --storage=jsonb    після міграції на JSONB
  *   npm run test:monitoring -- --keep             не видаляти контейнери після тестів
  *   npm run test:monitoring -- --outage=3         замість тестів тричі зупинити базу, виміряти
  *                                                 час сповіщення і зберегти знімок
@@ -16,7 +17,7 @@ const MODES = {
   single: { base: 'docker-compose.yml', monitoring: 'docker-compose.monitoring.yml', ports: [4580, 9190, 3100] },
   sharded: { base: 'docker-compose.sharded.yml', monitoring: 'docker-compose.monitoring.sharded.yml', ports: [4581, 9191, 3101] },
 };
-const { values } = parseArgs({ options: { mode: { type: 'string' }, keep: { type: 'boolean' }, outage: { type: 'string' } } });
+const { values } = parseArgs({ options: { mode: { type: 'string' }, keep: { type: 'boolean' }, outage: { type: 'string' }, storage: { type: 'string' } } });
 const modes = values.mode ? [values.mode] : Object.keys(MODES);
 if (!modes.every((mode) => MODES[mode])) throw new Error(`--mode=${Object.keys(MODES).join('|')}`);
 
@@ -53,6 +54,7 @@ function testMode(mode) {
     GRAFANA_ADMIN_PASSWORD: password(),
     MONITORING_TARGETS: 'single',
     CACHE_SIZE: '1000',
+    STORAGE: 'relational',
     DB_POOL_SIZE: '20',
     SHARD_POOL_SIZE: '5',
     APP_PORT: ports[0],
@@ -65,6 +67,10 @@ function testMode(mode) {
     compose('down', '--volumes');
     // Спершу стек без моніторингу: роль експортера має з'явитися на вже наявних томах
     run('docker', ['compose', '--progress', 'quiet', '-f', base, 'up', '--build', '--detach', '--wait'], env);
+    if (values.storage === 'jsonb') {
+      run(process.execPath, mode === 'sharded' ? ['scripts/shard.js', 'storage', 'to-jsonb'] : ['scripts/storage/docker.js', 'to-jsonb'], env);
+      env.STORAGE = 'jsonb';
+    }
     compose('up', '--detach', '--wait');
     compose('run', '--rm', '--no-deps', 'monitoring-init'); // повторний запуск нічого не змінює
     if (values.outage) {

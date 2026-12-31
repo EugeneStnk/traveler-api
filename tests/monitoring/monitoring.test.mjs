@@ -138,7 +138,7 @@ test('роль експортера бачить статистику, але н
     const rules = await psql(server, 'traveler', "SELECT count(*) FROM pg_hba_file_rules WHERE 'monitoring' = ANY (user_name)");
     assert.equal(rules.trim(), '1', server);
   }
-  if (!sharded) await assert.rejects(psql('db', 'monitoring', 'SELECT * FROM travel_plans'), /permission denied/);
+  if (!sharded) await assert.rejects(psql('db', 'monitoring', `SELECT * FROM ${env.STORAGE === 'jsonb' ? 'travel_plan_documents' : 'travel_plans'}`), /permission denied/);
 });
 
 test('Grafana: вхід лише з паролем, джерело даних і дашборди з файлів', async () => {

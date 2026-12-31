@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { KEYS, api, createPlanIn, docker, container, exec, readMap, root, shard, shardOk, sql, traces } from './lib.mjs';
+import { JSONB, KEYS, PLAN_TABLE, api, createPlanIn, docker, container, exec, readMap, root, shard, shardOk, sql, traces } from './lib.mjs';
 
 let map;
 before(async () => {
@@ -49,7 +49,8 @@ test('помилка в одній базі скасовує зміни в ус�
   // Обмеження порушує лише план, що лежить у db_7
   const plan = await createPlanIn('7', 'Only in db_7');
   const { code, output } = await runSql(
-    "CREATE TABLE probe2 (id int); ALTER TABLE travel_plans ADD CONSTRAINT probe CHECK (title <> 'Only in db_7');",
+    `CREATE TABLE probe2 (id int); ALTER TABLE ${PLAN_TABLE} ADD CONSTRAINT probe
+     CHECK (${JSONB ? "document ->> 'title'" : 'title'} <> 'Only in db_7');`,
   );
   assert.equal(code, 1);
   assert.match(output, /Failed in 1 of 16 databases[^]*db_7: .*violated/);
