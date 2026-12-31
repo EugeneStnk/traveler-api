@@ -23,5 +23,9 @@
 база (2 CPU, 1 ГБ), `small` — 4 сервери з такими самими сумарними ресурсами, `large` — 4 сервери
 по 2 CPU і 1 ГБ: `node docker-bench.mjs load --sharding=small`. Результати: `docs/sharding.md`.
 
+Параметр `--monitoring` вмикає Prometheus, Grafana й експортери, а `--screenshots` ще й зберігає
+знімки дашбордів: `node docker-bench.mjs load --monitoring --screenshots`. Результати:
+`docs/monitoring.md`.
+
 Тест `capacity` працює без пауз між запитами і показує межу швидкості окремо для читання плану,
 списку і запису: `node docker-bench.mjs capacity --sharding=large`.

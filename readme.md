@@ -70,6 +70,20 @@ docker compose -f docker-compose.sharded.yml up --build
 
 Схема, рішення, поведінка під час збоїв і заміри: [docs/sharding.md](docs/sharding.md).
 
+## Моніторинг
+
+Prometheus і Grafana вмикає додатковий файл Compose. Додайте в `.env` змінні `GRAFANA_ADMIN_PASSWORD`
+і `MONITORING_DB_PASSWORD`, далі:
+
+| Режим | Команда |
+|---|---|
+| одна база | `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build` |
+| 16 баз | `docker compose -f docker-compose.sharded.yml -f docker-compose.monitoring.sharded.yml up --build` |
+
+Grafana: http://127.0.0.1:3000 (користувач `admin`), Prometheus: http://127.0.0.1:9090.
+Тести: `npm run test:monitoring`. Метрики, дашборди, сповіщення і досліди:
+[docs/monitoring.md](docs/monitoring.md).
+
 ## Запуск без Docker
 
 Потрібні [Node.js](https://nodejs.org) 22.9 або новіший і [PostgreSQL](https://www.postgresql.org/download/).
@@ -126,10 +140,13 @@ Dockerfile, docker-compose.yml, .dockerignore
            контейнеризація; docker-compose.dev.yml — доповнення для розробки
            docker-compose.physical.yml і docker-compose.sync.yml — вид реплікації
            docker-compose.sharded.yml — 16 баз на 4 серверах
+           docker-compose.monitoring.yml і docker-compose.monitoring.sharded.yml — моніторинг
 config/    sharding/mapping.json — на якому сервері кожна база
 db/        migrations — таблиці, replications — налаштування реплікації,
            sharding — реєстр баз і доступ до серверів
-docs/      OpenAPI-опис, схема БД (.mermeid, .png), sharding.md — секціонування
+docs/      OpenAPI-опис, схема БД (.mermeid, .png), sharding.md — секціонування,
+           monitoring.md — моніторинг
+monitoring/  налаштування Prometheus, правила сповіщень, дашборди Grafana
 scripts/   db-init.js — створення бази і таблиць; shard.js, sharding/ — команди shard:*
 src/       код застосунку
   server.js       запуск і зупинка HTTP-сервера
@@ -138,11 +155,13 @@ src/       код застосунку
   plan-cache.js   LRU-кеш планів та його інвалідація
   db.js           вибір бази за id, транзакції, побудова SET
   pool.js         пул з'єднань
+  metrics.js      метрики Prometheus на окремому порту
   ids.js          створення id планів і локацій
   shards.js       16 баз: пули, повтор запиту після перенесення бази
   shard-map.js    читання карти з mapping.json або реєстру
   errors.js       помилки та їх перетворення на HTTP-коди
   validation.js   схеми перевірки вхідних даних
   routes/         обробники: plans.js, locations.js, health.js
-tests/     сценарії Hurl, concurrency.test.js, перевірки реплікації й секціонування, тести k6
+tests/     сценарії Hurl, concurrency.test.js, перевірки реплікації, секціонування й моніторингу,
+           тести k6
 ```
