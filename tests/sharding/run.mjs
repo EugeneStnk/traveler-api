@@ -8,7 +8,7 @@
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -20,6 +20,7 @@ const { values } = parseArgs({
 const only = values.only?.split(',');
 const wanted = (name) => !only || only.includes(name);
 const config = mkdtempSync(path.join(tmpdir(), 'shard-config-'));
+chmodSync(config, 0o755); // у Linux папку має прочитати й користувач контейнера
 copyFileSync(path.join(root, 'config/sharding/mapping.json'), path.join(config, 'mapping.json'));
 
 const password = () => randomBytes(18).toString('hex');
