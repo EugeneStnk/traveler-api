@@ -7,6 +7,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
+# ---- Інструменти секціонування: код монтується, pg_dump переносить схему ----
+FROM node:24-alpine AS tools
+WORKDIR /app
+RUN apk add --no-cache postgresql17-client
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY package.json ./
+USER node
+
 # ---- Готовий образ застосунку ----
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production

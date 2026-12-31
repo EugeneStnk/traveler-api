@@ -1,0 +1,183 @@
+# Секціонування: 16 баз db_0..db_f на 4 серверах PostgreSQL. Базу визначає останній символ id.
+# Запуск: додати APP_DB_PASSWORD у .env і виконати
+# docker compose -f docker-compose.sharded.yml up --build
+# Опис і команди для роботи з базами: docs/sharding.md
+name: traveler-sharded
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+# Спільні налаштування серверів. Порти назовні не відкрито
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  environment:
+    POSTGRES_USER: ${DB_USER:-traveler}
+    POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    POSTGRES_DB: postgres
+    APP_DB_USER: ${APP_DB_USER:-app}
+    REPLICATION_USER: ${REPLICATION_USER:-repuser}
+  command:
+    - postgres
+    - -c
+    - wal_level=logical # перенесення баз між серверами і копії реєстру
+    - -c
+    - max_prepared_transactions=20 # двофазний коміт
+    - -c
+    - max_wal_size=256MB
+    - -c
+    - max_slot_wal_keep_size=1GB
+  networks:
+    - shards
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d postgres"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+    start_period: 20s
+  deploy:
+    resources:
+      limits:
+        cpus: "${SHARD_DB_CPUS:-2.0}"
+        memory: ${SHARD_DB_MEMORY:-1G}
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+
+# Адміністративні команди. Лише тут є пароль адміністратора баз, застосунок його не знає
+x-tools: &tools
+  build:
+    context: .
+    target: tools
+  init: true
+  environment: &tools-environment
+    DB_USER: ${DB_USER:-traveler}
+    DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    APP_DB_USER: ${APP_DB_USER:-app}
+    APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    REPLICATION_USER: ${REPLICATION_USER:-repuser}
+    REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?set REPLICATION_PASSWORD in .env}
+    SHARD_MAP_FILE: /app/config/sharding/mapping.json
+    SHARD_REGISTRY: &registry postgres_00,postgres_01,postgres_02,postgres_03
+  volumes:
+    - ./src:/app/src:ro
+    - ./scripts:/app/scripts:ro
+    - ./db:/app/db:ro
+    - ${SHARD_CONFIG_DIR:-./config/sharding}:/app/config/sharding
+  networks:
+    - shards
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  web: &web
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    init: true
+    environment: &web-environment
+      PORT: 4567
+      SHARD_MAP: ${SHARD_MAP:-registry} # registry - спільна база, file - mapping.json
+      SHARD_MAP_FILE: /app/config/sharding/mapping.json
+      SHARD_REGISTRY: *registry
+      SHARD_POOL_SIZE: ${SHARD_POOL_SIZE:-5} # з'єднань до кожної з 16 баз
+      APP_DB_USER: ${APP_DB_USER:-app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+      CACHE_SIZE: ${CACHE_SIZE:-1000}
+      DB_ISOLATION: ${DB_ISOLATION:-read committed}
+      # Пошук адреси зупиненого сервера триває кілька секунд і займає потік. Потоків має бути
+      # не менше, ніж з'єднань (16 баз по 5 і 4 копії реєстру), щоб решта баз не чекала
+      UV_THREADPOOL_SIZE: 96
+    volumes:
+      # Папка, а не файл: заміну файлу через rename в окремо змонтованому файлі не видно
+      - ${SHARD_CONFIG_DIR:-./config/sharding}:/app/config/sharding:ro
+    ports:
+      - "127.0.0.1:${APP_PORT:-4567}:4567"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    networks:
+      - frontend
+      - shards
+    deploy:
+      resources:
+        limits:
+          cpus: "${WEB_CPUS:-2.0}"
+          memory: 512M
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  # Другий екземпляр застосунку: --profile two-web. Кеш у кожного процесу свій,
+  # тому разом вони мають працювати з CACHE_SIZE=0
+  web2:
+    <<: *web
+    profiles: [two-web]
+    ports:
+      - "127.0.0.1:${APP2_PORT:-4568}:4567"
+
+  # Створює ролі, бази, таблиці і реєстр, якщо їх ще немає, і завершується
+  init:
+    <<: *tools
+    command: ["node", "scripts/sharding/cli.js", "init"]
+    depends_on:
+      postgres_00:
+        condition: service_healthy
+      postgres_01:
+        condition: service_healthy
+      postgres_02:
+        condition: service_healthy
+      postgres_03:
+        condition: service_healthy
+
+  # Для npm run shard:*, разом зі стеком не запускається
+  tools:
+    <<: *tools
+    profiles: [tools]
+    environment:
+      <<: *tools-environment
+      SHARD_FAILPOINT: ${SHARD_FAILPOINT:-} # навмисний збій для тестів
+
+  postgres_00:
+    <<: *postgres
+    volumes:
+      - postgres_00data:/var/lib/postgresql/data
+      - ./db/sharding/server:/docker-entrypoint-initdb.d:ro
+  postgres_01:
+    <<: *postgres
+    volumes:
+      - postgres_01data:/var/lib/postgresql/data
+      - ./db/sharding/server:/docker-entrypoint-initdb.d:ro
+  postgres_02:
+    <<: *postgres
+    volumes:
+      - postgres_02data:/var/lib/postgresql/data
+      - ./db/sharding/server:/docker-entrypoint-initdb.d:ro
+  postgres_03:
+    <<: *postgres
+    volumes:
+      - postgres_03data:/var/lib/postgresql/data
+      - ./db/sharding/server:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  postgres_00data:
+  postgres_01data:
+  postgres_02data:
+  postgres_03data:
+
+networks:
+  frontend: # порт застосунку
+  shards: # застосунок, сервери баз та інструменти
+    internal: true
