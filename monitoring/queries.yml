@@ -1,0 +1,10 @@
+# Позиція у журналі WAL: приріст показує, скільки журналу пише сервер. У стандартному
+# наборі postgres_exporter для PostgreSQL 10+ такої метрики немає
+pg_wal_position:
+  query: >
+    SELECT pg_wal_lsn_diff(CASE WHEN pg_is_in_recovery() THEN pg_last_wal_replay_lsn()
+      ELSE pg_current_wal_lsn() END, '0/0')::float8 AS bytes_total
+  metrics:
+    - bytes_total:
+        usage: COUNTER
+        description: Bytes of WAL written since the server was created

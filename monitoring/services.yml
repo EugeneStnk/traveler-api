@@ -1,0 +1,109 @@
+# Спільні описи для docker-compose.monitoring.yml і docker-compose.monitoring.sharded.yml.
+# Сам по собі файл не запускається.
+x-common: &common
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  prometheus:
+    <<: *common
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  grafana:
+    <<: *common
+    image: grafana/grafana:12.4.18
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_LANGUAGE: uk-UA
+      # Жодних запитів в інтернет
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    tmpfs:
+      # Усе потрібне є у файлах репозиторію, тому том не потрібен, а пароль завжди той, що в .env
+      - /var/lib/grafana:uid=472,mode=0750
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  # Метрики одного сервера PostgreSQL
+  exporter:
+    <<: *common
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    command:
+      - --extend.query-path=/etc/postgres_exporter/queries.yml
+      - --collection-timeout=3s # менше за scrape_timeout
+    environment:
+      DATA_SOURCE_USER: ${MONITORING_DB_USER:-monitoring}
+      DATA_SOURCE_PASS: ${MONITORING_DB_PASSWORD:?set MONITORING_DB_PASSWORD in .env}
+    volumes:
+      - ./queries.yml:/etc/postgres_exporter/queries.yml:ro
+    read_only: true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+
+  # Створює роль для експортерів, якщо її ще немає, і завершується. Працює і з новими
+  # томами, і з тими, що вже існують
+  init:
+    image: postgres:17-alpine
+    user: postgres
+    entrypoint: ["sh", "/init.sh"]
+    environment:
+      PGUSER: ${DB_USER:-traveler}
+      PGPASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MONITORING_DB_USER: ${MONITORING_DB_USER:-monitoring}
+      MONITORING_DB_PASSWORD: ${MONITORING_DB_PASSWORD:?set MONITORING_DB_PASSWORD in .env}
+    volumes:
+      - ./init.sh:/init.sh:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true

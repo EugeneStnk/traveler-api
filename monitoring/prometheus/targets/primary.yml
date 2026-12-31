@@ -1,0 +1,3 @@
+# Лише головна база: заміри docker-bench.mjs працюють без реплік
+- targets: ["exporter-db:9187"]
+  labels: { server: db }

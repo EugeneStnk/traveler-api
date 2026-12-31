@@ -1,0 +1,81 @@
+# Моніторинг для 16 баз на 4 серверах (docker-compose.sharded.yml):
+# docker compose -f docker-compose.sharded.yml -f docker-compose.monitoring.sharded.yml up --build
+# Grafana: http://127.0.0.1:3000 (admin), Prometheus: http://127.0.0.1:9090
+# Опис: docs/monitoring.md
+x-exporter: &exporter
+  extends:
+    file: monitoring/services.yml
+    service: exporter
+  depends_on:
+    monitoring-init:
+      condition: service_completed_successfully
+  networks:
+    - shards
+    - monitoring
+
+services:
+  web:
+    environment:
+      METRICS_PORT: 9464 # назовні не публікується
+    networks:
+      - monitoring
+
+  prometheus:
+    extends:
+      file: monitoring/services.yml
+      service: prometheus
+    volumes:
+      - ./monitoring/prometheus/targets/sharded.yml:/etc/prometheus/targets.yml:ro
+      - prometheusdata:/prometheus
+    networks:
+      - monitoring
+      - monitoring-ui
+
+  grafana:
+    extends:
+      file: monitoring/services.yml
+      service: grafana
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    networks:
+      - monitoring
+      - monitoring-ui
+
+  monitoring-init:
+    extends:
+      file: monitoring/services.yml
+      service: init
+    environment:
+      PGDATABASE: postgres
+      SERVERS: postgres_00 postgres_01 postgres_02 postgres_03
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    networks:
+      - shards
+
+  exporter-00:
+    <<: *exporter
+    environment:
+      DATA_SOURCE_URI: postgres_00:5432/postgres?sslmode=disable
+  exporter-01:
+    <<: *exporter
+    environment:
+      DATA_SOURCE_URI: postgres_01:5432/postgres?sslmode=disable
+  exporter-02:
+    <<: *exporter
+    environment:
+      DATA_SOURCE_URI: postgres_02:5432/postgres?sslmode=disable
+  exporter-03:
+    <<: *exporter
+    environment:
+      DATA_SOURCE_URI: postgres_03:5432/postgres?sslmode=disable
+
+volumes:
+  prometheusdata:
+
+networks:
+  monitoring: # метрики
+    internal: true
+  monitoring-ui: # порти Prometheus і Grafana: у мережі internal вони не публікуються

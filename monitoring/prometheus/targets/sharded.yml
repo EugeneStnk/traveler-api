@@ -1,0 +1,9 @@
+# 16 баз на 4 серверах
+- targets: ["exporter-00:9187"]
+  labels: { server: postgres_00 }
+- targets: ["exporter-01:9187"]
+  labels: { server: postgres_01 }
+- targets: ["exporter-02:9187"]
+  labels: { server: postgres_02 }
+- targets: ["exporter-03:9187"]
+  labels: { server: postgres_03 }

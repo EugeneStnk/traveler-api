@@ -1,0 +1,7 @@
+# Одна база і дві її репліки
+- targets: ["exporter-db:9187"]
+  labels: { server: db }
+- targets: ["exporter-replica1:9187"]
+  labels: { server: replica1 }
+- targets: ["exporter-replica2:9187"]
+  labels: { server: replica2 }
