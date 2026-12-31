@@ -145,3 +145,22 @@ jobs:
         env:
           DB_PASSWORD: ci-only-password
           REPLICATION_PASSWORD: ci-only-replication-password
+
+  # promtool, Prometheus, Grafana and postgres_exporter in both modes, without benchmarks
+  monitoring:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [single, sharded]
+    name: monitoring (${{ matrix.mode }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # promtool check config, check rules and test rules, then the tests of the running stack
+      - run: npm run test:monitoring -- --mode=${{ matrix.mode }}
