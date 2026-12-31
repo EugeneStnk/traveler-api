@@ -51,6 +51,25 @@ docker compose up --build
 Порти баз назовні закриті. Для підключення з комп'ютера додайте `-f docker-compose.dev.yml`:
 `db` буде на порту 5433, репліки на 55432 і 55433.
 
+## Секціонування
+
+`docker-compose.sharded.yml` запускає 16 баз на 4 серверах PostgreSQL. Базу визначає останній символ
+id плану. Додайте в `.env` змінну `APP_DB_PASSWORD`, звільніть порт 4567 (`docker compose stop`) і:
+
+```cmd
+docker compose -f docker-compose.sharded.yml up --build
+```
+
+| Команда | Дія |
+|---|---|
+| `npm run shard:map` | де розташована кожна база |
+| `npm run shard:sql -- file.sql` | виконати SQL в усіх базах або в жодній |
+| `npm run shard:move -- db_5 postgres_02` | перенести базу на інший сервер без зупинки |
+| `npm run shard:cleanup -- db_5` | видалити стару копію після перенесення |
+| `npm run test:sharding` | тести в окремих контейнерах |
+
+Схема, рішення, поведінка під час збоїв і заміри: [docs/sharding.md](docs/sharding.md).
+
 ## Запуск без Docker
 
 Потрібні [Node.js](https://nodejs.org) 22.9 або новіший і [PostgreSQL](https://www.postgresql.org/download/).
@@ -106,17 +125,24 @@ npm test
 Dockerfile, docker-compose.yml, .dockerignore
            контейнеризація; docker-compose.dev.yml — доповнення для розробки
            docker-compose.physical.yml і docker-compose.sync.yml — вид реплікації
-db/        migrations — таблиці, replications — налаштування реплікації
-docs/      OpenAPI-опис і схема БД (.mermeid, .png)
-scripts/   db-init.js — створення бази і таблиць
+           docker-compose.sharded.yml — 16 баз на 4 серверах
+config/    sharding/mapping.json — на якому сервері кожна база
+db/        migrations — таблиці, replications — налаштування реплікації,
+           sharding — реєстр баз і доступ до серверів
+docs/      OpenAPI-опис, схема БД (.mermeid, .png), sharding.md — секціонування
+scripts/   db-init.js — створення бази і таблиць; shard.js, sharding/ — команди shard:*
 src/       код застосунку
   server.js       запуск і зупинка HTTP-сервера
   app.js          Express: middleware і маршрути
   config.js       налаштування зі змінних середовища
   plan-cache.js   LRU-кеш планів та його інвалідація
-  db.js           пул з'єднань, транзакції, побудова SET
+  db.js           вибір бази за id, транзакції, побудова SET
+  pool.js         пул з'єднань
+  ids.js          створення id планів і локацій
+  shards.js       16 баз: пули, повтор запиту після перенесення бази
+  shard-map.js    читання карти з mapping.json або реєстру
   errors.js       помилки та їх перетворення на HTTP-коди
   validation.js   схеми перевірки вхідних даних
   routes/         обробники: plans.js, locations.js, health.js
-tests/     сценарії Hurl, concurrency.test.js, перевірки реплікації, тести k6
+tests/     сценарії Hurl, concurrency.test.js, перевірки реплікації й секціонування, тести k6
 ```
