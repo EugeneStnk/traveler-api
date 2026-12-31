@@ -17,6 +17,8 @@
  * --monitoring вмикає метрики, Prometheus, Grafana та експортери, --screenshots ще й зберігає
  * знімки дашбордів у docs/images/monitoring одразу після навантаження.
  *
+ * --storage=jsonb переносить порожню базу на JSONB перед тестом.
+ *
  * Кожен тест починається з чистої бази в окремому проєкті Compose, тому дані
  * основного стеку (docker compose up) не змінюються. Порт 4567 має бути вільним.
  */
@@ -57,11 +59,12 @@ const { values, positionals } = parseArgs({
     sharding: { type: 'string' },
     monitoring: { type: 'boolean' },
     screenshots: { type: 'boolean' },
+    storage: { type: 'string' },
   },
 });
 const mode = values.sharding ? SHARDING[values.sharding] : MODES[values.replication ?? 'none'];
 const defaultLabel =
-  [values.sharding ? `sharding-${values.sharding}` : values.replication, values.monitoring && 'monitoring']
+  [values.sharding ? `sharding-${values.sharding}` : values.replication, values.monitoring && 'monitoring', values.storage]
     .filter(Boolean)
     .join('-') || undefined;
 const [test, label = defaultLabel] = positionals;
@@ -96,6 +99,7 @@ if (values.monitoring) {
 const env = {
   ...process.env,
   ...mode.env,
+  STORAGE: 'relational',
   COMPOSE_PROJECT_NAME: 'traveler-bench',
   COMPOSE_PATH_SEPARATOR: ',',
   COMPOSE_FILE: mode.files.join(','),
@@ -178,6 +182,13 @@ let k6Code = 1;
 try {
   docker('compose', 'down', '--volumes');
   docker('compose', 'up', '--build', '--detach', '--wait', ...SERVICES);
+  if (values.storage === 'jsonb') {
+    const tool = sharding ? ['scripts/shard.js', 'storage'] : ['scripts/storage/docker.js'];
+    const { status } = spawnSync(process.execPath, [...tool, 'to-jsonb'], { cwd: root, env, stdio: 'inherit' });
+    if (status !== 0) throw new Error('Дані не перенесено на JSONB');
+    env.STORAGE = 'jsonb';
+    docker('compose', 'up', '--detach', '--wait', '--no-deps', 'web');
+  }
 
   const started = Date.now();
   const samples = [];
