@@ -1,0 +1,38 @@
+     ✓ status is one of [200]
+     ✓ status is one of [201]
+     ✓ status is one of [204]
+
+     █ setup
+
+       ✓ status is one of [201]
+
+     █ teardown
+
+       ✓ status is one of [204]
+
+     api_errors.....................: 0.00%   ✓ 0           ✗ 139006
+     checks.........................: 100.00% ✓ 139006      ✗ 0     
+     data_received..................: 784 MB  6.6 MB/s
+     data_sent......................: 27 MB   224 kB/s
+     http_req_blocked...............: avg=5.23µs  min=0s     med=0s      max=3.87ms  p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_connecting............: avg=1.74µs  min=0s     med=0s      max=3.87ms  p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_duration..............: avg=41.35ms min=2.55ms med=28.99ms max=2.81s   p(90)=41.51ms  p(95)=188.43ms p(99)=217.25ms
+       { expected_response:true }...: avg=41.35ms min=2.55ms med=28.99ms max=2.81s   p(90)=41.51ms  p(95)=188.43ms p(99)=217.25ms
+   ✓ http_req_failed................: 0.00%   ✓ 0           ✗ 139006
+     http_req_receiving.............: avg=48.73µs min=0s     med=0s      max=6.2ms   p(90)=0s       p(95)=517.2µs  p(99)=1ms     
+     http_req_sending...............: avg=14.92µs min=0s     med=0s      max=11.52ms p(90)=0s       p(95)=0s       p(99)=523.5µs 
+     http_req_tls_handshaking.......: avg=0s      min=0s     med=0s      max=0s      p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=41.29ms min=2.05ms med=28.99ms max=2.81s   p(90)=41.46ms  p(95)=188.31ms p(99)=217.15ms
+     http_reqs......................: 139006  1167.095194/s
+     iteration_duration.............: avg=61.11ms min=6.3ms  med=32.99ms max=2.81s   p(90)=153.58ms p(95)=195.85ms p(99)=222.9ms 
+     iterations.....................: 94374   792.364659/s
+     plan_cache_hits................: 0.00%   ✓ 0           ✗ 63060 
+     vus............................: 0       min=0         max=64  
+     vus_max........................: 64      min=64        max=64  
+
+ Результати за етапами (межі: p95 < 500 мс, помилки < 1%)
+ Етап           VU  Запитів  Запитів/с  avg, мс  p95, мс  p99, мс  max, мс  p95 читання  p95 запису  Помилки  У межах
+ --------------------------------------------------------------------------------------------------------------------
+ читання плану  64    63060       2102     30.3     40.0     50.0    629.9         40.0         0.0    0.00%      так
+ список         64     9498        317    202.6    236.0    268.8   2811.6        236.0         0.0    0.00%      так
+ запис          64    65448       2182     29.2     39.1     50.4    596.4          0.0        39.1    0.00%      так
