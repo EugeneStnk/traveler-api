@@ -18,3 +18,10 @@
 
 Параметр `--replication=none|logical|physical|sync` додає репліку й показує, наскільки вона
 відстає: `node docker-bench.mjs load --replication=sync`. Без нього працює лише головна база.
+
+Параметр `--sharding=none|small|large` порівнює одну базу і 16 баз на 4 серверах. `none` — одна
+база (2 CPU, 1 ГБ), `small` — 4 сервери з такими самими сумарними ресурсами, `large` — 4 сервери
+по 2 CPU і 1 ГБ: `node docker-bench.mjs load --sharding=small`. Результати: `docs/sharding.md`.
+
+Тест `capacity` працює без пауз між запитами і показує межу швидкості окремо для читання плану,
+списку і запису: `node docker-bench.mjs capacity --sharding=large`.

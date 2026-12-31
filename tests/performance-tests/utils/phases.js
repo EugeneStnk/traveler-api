@@ -69,6 +69,11 @@ export function summarize(defaultName, phases, data) {
       p95: duration['p(95)'] ?? 0,
       p99: duration['p(99)'] ?? 0,
       max: duration.max ?? 0,
+      // Час етапу на годиннику, якщо setup() повернув startedAt
+      ...(data.setup_data?.startedAt && {
+        startedAt: data.setup_data.startedAt + from * 1000,
+        finishedAt: data.setup_data.startedAt + to * 1000,
+      }),
       readAvg: byType('read').avg ?? 0,
       readP95: byType('read')['p(95)'] ?? 0,
       writeAvg: byType('write').avg ?? 0,

@@ -2,36 +2,58 @@
  * Запускає k6-тест для застосунку в контейнерах і паралельно записує docker stats.
  *
  *   node docker-bench.mjs <тест> [мітка] [--replication=none|logical|physical|sync]
+ *   node docker-bench.mjs <тест> [мітка] [--sharding=none|small|large]
  *   node docker-bench.mjs load                          -> reports/load-docker-*.{txt,json,html}
  *   node docker-bench.mjs load limited                  -> reports/load-docker-limited-*
  *   node docker-bench.mjs load --replication=physical   -> reports/load-docker-physical-*
+ *   node docker-bench.mjs load --sharding=small         -> reports/load-docker-sharding-small-*
  *
  * Без --replication працює лише головна база, інакше - вона та одна репліка.
+ * --sharding: none - одна база (2 CPU, 1 ГБ), small - 16 баз на 4 серверах, які разом мають
+ * ті самі ресурси (по 0.5 CPU і 256 МБ), large - 4 сервери по 2 CPU і 1 ГБ.
  *
  * Кожен тест починається з чистої бази в окремому проєкті Compose, тому дані
  * основного стеку (docker compose up) не змінюються. Порт 4567 має бути вільним.
  */
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
-const TESTS = ['smoke', 'load', 'stress', 'spike', 'endurance'];
+const TESTS = ['smoke', 'load', 'stress', 'spike', 'endurance', 'capacity'];
 const MODES = {
   none: { files: ['docker-compose.yml'], env: { DB_WAL_LEVEL: 'replica' } }, // як у звичайного PostgreSQL
   logical: { files: ['docker-compose.yml'] },
   physical: { files: ['docker-compose.yml', 'docker-compose.physical.yml'] },
   sync: { files: ['docker-compose.yml', 'docker-compose.physical.yml', 'docker-compose.sync.yml'] },
 };
+const SHARD_SERVERS = ['postgres_00', 'postgres_01', 'postgres_02', 'postgres_03'];
+const sharded = (cpus, memory) => ({
+  files: ['docker-compose.sharded.yml'],
+  services: ['web', ...SHARD_SERVERS],
+  env: {
+    SHARD_DB_CPUS: cpus,
+    SHARD_DB_MEMORY: memory,
+    SHARD_MAP: 'registry',
+    APP_DB_PASSWORD: randomBytes(18).toString('hex'), // лише на час тесту
+  },
+});
+const SHARDING = {
+  none: { files: ['docker-compose.yml'] }, // wal_level=logical, як на серверах із 16 базами
+  small: sharded('0.5', '256M'),
+  large: sharded('2.0', '1G'),
+};
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { replication: { type: 'string' } },
+  options: { replication: { type: 'string' }, sharding: { type: 'string' } },
 });
-const mode = MODES[values.replication ?? 'none'];
-const [test, label = values.replication] = positionals;
-if (!TESTS.includes(test) || !mode || (label && !/^[\w-]+$/.test(label))) {
+const mode = values.sharding ? SHARDING[values.sharding] : MODES[values.replication ?? 'none'];
+const defaultLabel = values.sharding ? `sharding-${values.sharding}` : values.replication;
+const [test, label = defaultLabel] = positionals;
+if (!TESTS.includes(test) || !mode || (values.sharding && values.replication) || (label && !/^[\w-]+$/.test(label))) {
   console.error(
-    `Використання: node docker-bench.mjs <${TESTS.join('|')}> [мітка] [--replication=${Object.keys(MODES).join('|')}]`,
+    `Використання: node docker-bench.mjs <${TESTS.join('|')}> [мітка] [--replication=${Object.keys(MODES).join('|')} | --sharding=${Object.keys(SHARDING).join('|')}]`,
   );
   process.exit(1);
 }
@@ -40,7 +62,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const result = `${test}-docker${label ? `-${label}` : ''}`;
 const replicated = (values.replication ?? 'none') !== 'none';
-const SERVICES = ['web', 'db', ...(replicated ? ['replica1'] : [])];
+const SERVICES = mode.services ?? ['web', 'db', ...(replicated ? ['replica1'] : [])];
 const env = {
   ...process.env,
   ...mode.env,
@@ -105,6 +127,23 @@ function summarize(samples) {
   return summary;
 }
 
+/** CPU окремо для кожного етапу тесту capacity: показує, що стало межею. */
+function summarizePhases(samples, started) {
+  const phases = JSON.parse(readFileSync(`${here}reports/${result}-summary.json`, 'utf8'));
+  return Object.fromEntries(
+    phases.map(({ phase, startedAt, finishedAt }) => {
+      // docker stats рахує CPU за останню секунду, тому краї етапу відкинуто
+      const during = samples.filter((s) => {
+        const time = started + s.second * 1000;
+        return time > startedAt + 3000 && time < finishedAt;
+      });
+      const average = (service) =>
+        Math.round(during.reduce((sum, s) => sum + s[service].cpu, 0) / (during.length || 1));
+      return [phase, Object.fromEntries(SERVICES.map((service) => [service, average(service)]))];
+    }),
+  );
+}
+
 let k6Code = 1;
 try {
   docker('compose', 'down', '--volumes');
@@ -118,7 +157,7 @@ try {
       const sample = await sampleStats(started).catch(() => null);
       if (sample && replicated) sample.lag = await sampleLag().catch(() => null);
       if (sample && running) samples.push(sample);
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await new Promise((resolve) => setTimeout(resolve, test === 'capacity' ? 500 : 3000));
     }
   })();
 
@@ -144,6 +183,7 @@ try {
   docker('compose', 'ps');
   if (samples.length > 0) {
     const summary = summarize(samples);
+    if (test === 'capacity') summary.phases = summarizePhases(samples, started);
     writeFileSync(`${here}reports/${result}-stats.json`, `${JSON.stringify({ summary, samples })}\n`);
     console.log('\nСпоживання ресурсів за час тесту (docker stats, 100% CPU = одне ядро)');
     console.table(
@@ -162,6 +202,10 @@ try {
         }),
       ),
     );
+    if (summary.phases) {
+      console.log('CPU за етапами, %');
+      console.table(summary.phases);
+    }
     if (summary.lag) {
       const { kib, ms } = summary.lag;
       console.log(`Відставання репліки: у середньому ${ms.avg} мс (${kib.avg} КіБ), найбільше ${ms.max} мс (${kib.max} КіБ)`);
