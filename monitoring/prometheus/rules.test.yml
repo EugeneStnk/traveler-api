@@ -1,0 +1,137 @@
+# promtool test rules rules.test.yml
+rule_files:
+  - rules.yml
+evaluation_interval: 5s
+
+tests:
+  - name: Застосунок не відповідає
+    interval: 5s
+    input_series:
+      - series: 'up{job="web", instance="web:9464"}'
+        values: "1x5 0x12 1x5"
+    alert_rule_test:
+      - { eval_time: 40s, alertname: ApiDown, exp_alerts: [] } # ще триває for
+      - eval_time: 45s
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: web, instance: "web:9464" }
+            exp_annotations:
+              summary: Застосунок недоступний
+              description: Prometheus не отримує метрики від web:9464 довше 15 секунд.
+              action: "Перевірте docker compose ps і docker compose logs web. Якщо контейнер зупинено, виконайте docker compose start web."
+      - { eval_time: 100s, alertname: ApiDown, exp_alerts: [] } # відновлено
+
+  - name: Зупинено одну базу з двох, а потім не відповідає її експортер
+    interval: 5s
+    input_series:
+      - series: 'up{job="postgres", server="db"}'
+        values: "1x40"
+      - series: 'pg_up{job="postgres", server="db"}'
+        values: "1x40"
+      - series: 'up{job="postgres", server="replica1"}'
+        values: "1x10 0x30"
+      - series: 'pg_up{job="postgres", server="replica1"}'
+        values: "1x5 0x4 _x31"
+    promql_expr_test:
+      - expr: ALERTS{alertname="DatabaseDown", alertstate="firing"}
+        eval_time: 40s
+        exp_samples: []
+      - expr: ALERTS{alertname="DatabaseDown", alertstate="firing"}
+        eval_time: 45s
+        exp_samples:
+          - labels: 'ALERTS{alertname="DatabaseDown", alertstate="firing", server="replica1", severity="critical"}'
+            value: 1
+      - expr: ALERTS{alertname="DatabaseDown", alertstate="firing"}
+        eval_time: 150s
+        exp_samples:
+          - labels: 'ALERTS{alertname="DatabaseDown", alertstate="firing", server="replica1", severity="critical"}'
+            value: 1
+
+  - name: Помилки 5xx
+    interval: 5s
+    input_series:
+      - series: 'http_requests_total{route="/api/travel-plans", status="200"}'
+        values: "0+1000x60"
+      - series: 'http_requests_total{route="/api/travel-plans", status="500"}'
+        values: "0+20x60" # 1.96 %
+    promql_expr_test:
+      - expr: ALERTS{alertname="HighErrorRate", alertstate="firing"}
+        eval_time: 20s
+        exp_samples: []
+      - expr: ALERTS{alertname="HighErrorRate", alertstate="firing"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'ALERTS{alertname="HighErrorRate", alertstate="firing", severity="critical"}'
+            value: 1
+
+  - name: Мало помилок 5xx, а 4xx і /health не рахуються
+    interval: 5s
+    input_series:
+      - series: 'http_requests_total{route="/api/travel-plans", status="200"}'
+        values: "0+1000x60"
+      - series: 'http_requests_total{route="/api/travel-plans", status="500"}'
+        values: "0+5x60" # 0.5 %
+      - series: 'http_requests_total{route="/api/travel-plans/:id", status="409"}'
+        values: "0+500x60"
+      - series: 'http_requests_total{route="/health", status="503"}'
+        values: "0+500x60"
+    alert_rule_test:
+      - { eval_time: 4m, alertname: HighErrorRate, exp_alerts: [] }
+
+  - name: Повільні відповіді
+    interval: 5s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{route="/api/travel-plans", le="0.2"}'
+        values: "0+90x60"
+      - series: 'http_request_duration_seconds_bucket{route="/api/travel-plans", le="0.5"}'
+        values: "0+100x60"
+      - series: 'http_request_duration_seconds_bucket{route="/api/travel-plans", le="+Inf"}'
+        values: "0+100x60"
+    promql_expr_test:
+      - expr: ALERTS{alertname="HighLatency", alertstate="firing"}
+        eval_time: 50s
+        exp_samples: []
+      - expr: ALERTS{alertname="HighLatency", alertstate="firing"}
+        eval_time: 3m
+        exp_samples:
+          - labels: 'ALERTS{alertname="HighLatency", alertstate="firing", severity="warning"}'
+            value: 1
+
+  - name: Відповіді в межах вимоги
+    interval: 5s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{route="/api/travel-plans", le="0.2"}'
+        values: "0+96x60"
+      - series: 'http_request_duration_seconds_bucket{route="/api/travel-plans", le="0.5"}'
+        values: "0+100x60"
+      - series: 'http_request_duration_seconds_bucket{route="/api/travel-plans", le="+Inf"}'
+        values: "0+100x60"
+    alert_rule_test:
+      - { eval_time: 4m, alertname: HighLatency, exp_alerts: [] }
+
+  - name: Черга до пулу і затримка event loop
+    interval: 5s
+    input_series:
+      - series: 'db_pool_connections{database="db_5", server="postgres_01", state="waiting"}'
+        values: "0x5 7x20"
+      - series: 'db_pool_connections{database="db_6", server="postgres_01", state="waiting"}'
+        values: "0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9" # короткі сплески - це норма
+      - series: 'nodejs_eventloop_lag_p99_seconds{job="web"}'
+        values: "0.02x5 0.3x20"
+    promql_expr_test:
+      - expr: ALERTS{alertname="PoolExhausted", alertstate="firing"}
+        eval_time: 30s
+        exp_samples: []
+      - expr: ALERTS{alertname="PoolExhausted", alertstate="firing"}
+        eval_time: 90s
+        exp_samples:
+          - labels: 'ALERTS{alertname="PoolExhausted", alertstate="firing", database="db_5", server="postgres_01", state="waiting", severity="warning"}'
+            value: 1
+      - expr: ALERTS{alertname="EventLoopLag", alertstate="firing"}
+        eval_time: 50s
+        exp_samples: []
+      - expr: ALERTS{alertname="EventLoopLag", alertstate="firing"}
+        eval_time: 90s
+        exp_samples:
+          - labels: 'ALERTS{alertname="EventLoopLag", alertstate="firing", job="web", severity="warning"}'
+            value: 1
