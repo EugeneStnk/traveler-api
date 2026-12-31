@@ -115,3 +115,33 @@ jobs:
 
       - name: k6 through the benchmark script
         run: node tests/performance-tests/docker-bench.mjs smoke --replication=${{ matrix.replication }}
+
+  # 16 databases on 4 servers: placement, shard:sql, moving a database under load, registry.
+  # The groups do not depend on each other, so they run on different machines
+  sharding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: data
+            suites: functional,placement,sql,file
+          - group: move
+            suites: move,registry,load
+    name: sharding (${{ matrix.group }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: grafana/setup-k6-action@v1
+      - run: npm ci
+      - run: npm run test:sharding -- --only=${{ matrix.suites }}
+      - name: k6 through the benchmark script
+        if: matrix.group == 'data'
+        run: node tests/performance-tests/docker-bench.mjs smoke --sharding=small
+        env:
+          DB_PASSWORD: ci-only-password
+          REPLICATION_PASSWORD: ci-only-replication-password
