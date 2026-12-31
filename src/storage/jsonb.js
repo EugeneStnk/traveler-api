@@ -1,4 +1,4 @@
-// A plan with all its locations is one row of travel_plan_documents (db/storage/schema.sql):
+// A plan with all its locations is one row of travel_plan_documents (db/migrations/002_jsonb_storage.sql):
 //   document   the fields of the plan
 //   locations  array of locations sorted by visit_order
 // Every change is a single UPDATE. It locks the row, and a parallel UPDATE of the same plan

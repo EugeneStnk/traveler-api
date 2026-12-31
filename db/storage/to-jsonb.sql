@@ -1,4 +1,4 @@
--- Таблиці -> документи. Увесь файл виконується в одній транзакції після schema.sql.
+-- Таблиці -> документи. Увесь файл виконується в одній транзакції після 002_jsonb_storage.sql.
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM storage_info WHERE storage = 'jsonb') THEN

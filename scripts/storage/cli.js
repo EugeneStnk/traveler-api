@@ -39,8 +39,14 @@ async function inTransaction(db, sql) {
 // ---- Logical replicas: they receive rows, but not the structure of the tables ----
 
 /** Replicas that apply the changes themselves; physical ones repeat everything anyway. */
-async function connectReplicas() {
-  const names = (process.env.STORAGE_REPLICAS ?? '').split(',').filter(Boolean);
+async function connectReplicas(main) {
+  // The slot has the name of its replica and exists even while the replica is stopped
+  const { rows: slots } = await main.query(
+    `SELECT slot_name FROM pg_replication_slots
+     WHERE slot_type = 'logical' AND database = current_database() AND slot_name = ANY($1)`,
+    [(process.env.STORAGE_REPLICAS ?? '').split(',')],
+  );
+  const names = slots.map((slot) => slot.slot_name);
   const replicas = [];
   for (const name of names) {
     const url = new URL(config.databaseUrl);
@@ -50,9 +56,11 @@ async function connectReplicas() {
     try {
       await db.connect();
     } catch (err) {
-      // No such container: the stack works without this replica
-      if (['ENOTFOUND', 'EAI_AGAIN'].includes(err.code)) continue;
-      throw new StorageError(`${name}: ${err.message}`);
+      for (const replica of replicas) await replica.db.end().catch(() => {});
+      throw new StorageError(
+        `Nothing is changed: the replica ${name} does not answer (${err.message}). It must be running, ` +
+          'because logical replication does not create tables',
+      );
     }
     const { rows } = await db.query('SELECT subname FROM pg_stat_subscription LIMIT 1');
     if (rows.length === 0) await db.end();
@@ -82,7 +90,7 @@ async function change(command, main) {
   const { rows } = await main.query('SELECT pg_try_advisory_lock(5160017) AS locked');
   if (!rows[0].locked) throw new StorageError('Another storage command is running');
   const sql = await commandSql(command, await readState(main));
-  const replicas = await connectReplicas();
+  const replicas = await connectReplicas(main);
   try {
     if (command !== 'drop-old') {
       for (const { db } of replicas) await inTransaction(db, await schemaSql(await readState(db)));

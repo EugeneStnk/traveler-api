@@ -42,7 +42,7 @@ export async function readState(db, { count = false } = {}) {
 /** Creates the tables of both storages; nothing changes if they already exist. */
 export const schemaSql = async (state) =>
   (state.relational ? '' : `${await sqlFile('migrations/001_schema.sql')}\n`) +
-  (await sqlFile('storage/schema.sql'));
+  (await sqlFile('migrations/002_jsonb_storage.sql'));
 
 /** The whole command as one text, it must be run in one transaction. */
 export async function commandSql(command, state) {

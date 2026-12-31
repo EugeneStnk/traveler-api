@@ -1,5 +1,5 @@
 -- Документи -> таблиці, разом з усіма змінами, зробленими в режимі JSONB. Увесь файл
--- виконується в одній транзакції після schema.sql.
+-- виконується в одній транзакції після 002_jsonb_storage.sql.
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM storage_info WHERE storage = 'jsonb') THEN
