@@ -1,0 +1,1349 @@
+{
+ "startedAt": "2026-12-31T21:11:46.844Z",
+ "cpu": "Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz",
+ "clients": 8,
+ "seconds": 5,
+ "sizes": {
+  "3": 50000,
+  "50": 10000,
+  "500": 1000
+ },
+ "runs": [
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 42914,
+   "tps": 8578.942907,
+   "ms": 0.933
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 118194,
+   "tps": 23676.53092,
+   "ms": 0.338
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 71,
+   "tps": 13.130876,
+   "ms": 609.251
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 67,
+   "tps": 12.641669,
+   "ms": 632.828
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 7215,
+   "tps": 1444.252167,
+   "ms": 5.539,
+   "walBytes": 30294984,
+   "walPerOperation": 4199
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 8525,
+   "tps": 1705.460816,
+   "ms": 4.691,
+   "walBytes": 74910856,
+   "walPerOperation": 8787
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 6258,
+   "tps": 1252.99935,
+   "ms": 6.385,
+   "walBytes": 46445608,
+   "walPerOperation": 7422
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 5111,
+   "tps": 1023.046059,
+   "ms": 7.82,
+   "walBytes": 52048584,
+   "walPerOperation": 10184
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 7415,
+   "tps": 1485.02379,
+   "ms": 5.387,
+   "walBytes": 15763784,
+   "walPerOperation": 2126
+  },
+  {
+   "repeat": 1,
+   "size": 3,
+   "plans": 50000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 6933,
+   "tps": 1386.106546,
+   "ms": 5.772,
+   "walBytes": 65092040,
+   "walPerOperation": 9389
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 24344,
+   "tps": 4875.891497,
+   "ms": 1.641
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 37847,
+   "tps": 7581.665619,
+   "ms": 1.055
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 175,
+   "tps": 34.110647,
+   "ms": 234.531
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 462,
+   "tps": 90.886503,
+   "ms": 88.022
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 8172,
+   "tps": 1636.420652,
+   "ms": 4.889,
+   "walBytes": 50492920,
+   "walPerOperation": 6179
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 6442,
+   "tps": 1289.884657,
+   "ms": 6.202,
+   "walBytes": 180192864,
+   "walPerOperation": 27972
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 6807,
+   "tps": 1361.367872,
+   "ms": 5.876,
+   "walBytes": 92265584,
+   "walPerOperation": 13555
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 7996,
+   "tps": 1600.134158,
+   "ms": 5,
+   "walBytes": 171033432,
+   "walPerOperation": 21390
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 5984,
+   "tps": 1197.359167,
+   "ms": 6.681,
+   "walBytes": 6296472,
+   "walPerOperation": 1052
+  },
+  {
+   "repeat": 1,
+   "size": 50,
+   "plans": 10000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 4841,
+   "tps": 969.200215,
+   "ms": 8.254,
+   "walBytes": 61344536,
+   "walPerOperation": 12672
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 4708,
+   "tps": 942.424622,
+   "ms": 8.489
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 8022,
+   "tps": 1606.396429,
+   "ms": 4.98
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 358,
+   "tps": 70.300164,
+   "ms": 113.798
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 479,
+   "tps": 95.280777,
+   "ms": 83.962
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 10606,
+   "tps": 2123.234058,
+   "ms": 3.768,
+   "walBytes": 24660048,
+   "walPerOperation": 2325
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 1452,
+   "tps": 290.346112,
+   "ms": 27.553,
+   "walBytes": 264174712,
+   "walPerOperation": 181939
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 4486,
+   "tps": 897.579137,
+   "ms": 8.913,
+   "walBytes": 71308184,
+   "walPerOperation": 15896
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 1844,
+   "tps": 319.45096,
+   "ms": 25.043,
+   "walBytes": 203118480,
+   "walPerOperation": 110151
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 7425,
+   "tps": 1486.209775,
+   "ms": 5.383,
+   "walBytes": 4442896,
+   "walPerOperation": 598
+  },
+  {
+   "repeat": 1,
+   "size": 500,
+   "plans": 1000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 5470,
+   "tps": 1095.642807,
+   "ms": 7.302,
+   "walBytes": 296092864,
+   "walPerOperation": 54130
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 118374,
+   "tps": 23715.229724,
+   "ms": 0.337
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 52304,
+   "tps": 10476.779184,
+   "ms": 0.764
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 69,
+   "tps": 13.029205,
+   "ms": 614.005
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 69,
+   "tps": 12.965901,
+   "ms": 617.003
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 7487,
+   "tps": 1497.76096,
+   "ms": 5.341,
+   "walBytes": 68531712,
+   "walPerOperation": 9153
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 8423,
+   "tps": 1686.144508,
+   "ms": 4.745,
+   "walBytes": 31298464,
+   "walPerOperation": 3716
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 9676,
+   "tps": 1937.410973,
+   "ms": 4.129,
+   "walBytes": 81066488,
+   "walPerOperation": 8378
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 4592,
+   "tps": 919.099803,
+   "ms": 8.704,
+   "walBytes": 41489328,
+   "walPerOperation": 9035
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 9745,
+   "tps": 1951.088836,
+   "ms": 4.1,
+   "walBytes": 82553504,
+   "walPerOperation": 8471
+  },
+  {
+   "repeat": 2,
+   "size": 3,
+   "plans": 50000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 5577,
+   "tps": 1115.519807,
+   "ms": 7.172,
+   "walBytes": 14497040,
+   "walPerOperation": 2599
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 38102,
+   "tps": 7632.338504,
+   "ms": 1.048
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 22860,
+   "tps": 4578.649114,
+   "ms": 1.747
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 474,
+   "tps": 93.164186,
+   "ms": 85.87
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 177,
+   "tps": 34.572068,
+   "ms": 231.401
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 7766,
+   "tps": 1554.551216,
+   "ms": 5.146,
+   "walBytes": 188057704,
+   "walPerOperation": 24216
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 4611,
+   "tps": 922.684594,
+   "ms": 8.67,
+   "walBytes": 40953352,
+   "walPerOperation": 8882
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 4691,
+   "tps": 938.727377,
+   "ms": 8.522,
+   "walBytes": 106206848,
+   "walPerOperation": 22641
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 3602,
+   "tps": 720.907807,
+   "ms": 11.097,
+   "walBytes": 61678864,
+   "walPerOperation": 17124
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 3067,
+   "tps": 613.564558,
+   "ms": 13.039,
+   "walBytes": 49285888,
+   "walPerOperation": 16070
+  },
+  {
+   "repeat": 2,
+   "size": 50,
+   "plans": 10000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 5048,
+   "tps": 1011.860091,
+   "ms": 7.906,
+   "walBytes": 5675048,
+   "walPerOperation": 1124
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 8042,
+   "tps": 1610.143786,
+   "ms": 4.969
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 4773,
+   "tps": 955.406554,
+   "ms": 8.373
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 491,
+   "tps": 97.011531,
+   "ms": 82.464
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 350,
+   "tps": 69.506214,
+   "ms": 115.098
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 1384,
+   "tps": 276.54812,
+   "ms": 28.928,
+   "walBytes": 256194744,
+   "walPerOperation": 185112
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 10585,
+   "tps": 2120.668757,
+   "ms": 3.772,
+   "walBytes": 24643976,
+   "walPerOperation": 2328
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 1735,
+   "tps": 338.540086,
+   "ms": 23.631,
+   "walBytes": 195096840,
+   "walPerOperation": 112448
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 9483,
+   "tps": 1897.892085,
+   "ms": 4.215,
+   "walBytes": 110060496,
+   "walPerOperation": 11606
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 5439,
+   "tps": 1088.752659,
+   "ms": 7.348,
+   "walBytes": 294627312,
+   "walPerOperation": 54169
+  },
+  {
+   "repeat": 2,
+   "size": 500,
+   "plans": 1000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 7191,
+   "tps": 1440.153136,
+   "ms": 5.555,
+   "walBytes": 4322320,
+   "walPerOperation": 601
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 51262,
+   "tps": 10268.6018,
+   "ms": 0.779
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 113846,
+   "tps": 22805.922096,
+   "ms": 0.351
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 71,
+   "tps": 12.853538,
+   "ms": 622.397
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 72,
+   "tps": 13.273568,
+   "ms": 602.702
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 10124,
+   "tps": 2027.706515,
+   "ms": 3.945,
+   "walBytes": 32684680,
+   "walPerOperation": 3228
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 5617,
+   "tps": 1122.905472,
+   "ms": 7.124,
+   "walBytes": 55135488,
+   "walPerOperation": 9816
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 9785,
+   "tps": 1959.250787,
+   "ms": 4.083,
+   "walBytes": 52624976,
+   "walPerOperation": 5378
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 9576,
+   "tps": 1917.16663,
+   "ms": 4.173,
+   "walBytes": 80204752,
+   "walPerOperation": 8376
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 6595,
+   "tps": 1320.18077,
+   "ms": 6.06,
+   "walBytes": 15213720,
+   "walPerOperation": 2307
+  },
+  {
+   "repeat": 3,
+   "size": 3,
+   "plans": 50000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 9369,
+   "tps": 1873.946917,
+   "ms": 4.269,
+   "walBytes": 79964904,
+   "walPerOperation": 8535
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 22124,
+   "tps": 4405.961869,
+   "ms": 1.816
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 36064,
+   "tps": 7229.062499,
+   "ms": 1.107
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 181,
+   "tps": 34.934606,
+   "ms": 228.999
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 457,
+   "tps": 90.256059,
+   "ms": 88.637
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 10516,
+   "tps": 2106.273474,
+   "ms": 3.798,
+   "walBytes": 52731632,
+   "walPerOperation": 5014
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 7696,
+   "tps": 1540.660238,
+   "ms": 5.193,
+   "walBytes": 186698264,
+   "walPerOperation": 24259
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 9776,
+   "tps": 1958.274099,
+   "ms": 4.085,
+   "walBytes": 112928360,
+   "walPerOperation": 11552
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 5436,
+   "tps": 1088.622394,
+   "ms": 7.349,
+   "walBytes": 116661912,
+   "walPerOperation": 21461
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 3845,
+   "tps": 769.3225,
+   "ms": 10.399,
+   "walBytes": 4874784,
+   "walPerOperation": 1268
+  },
+  {
+   "repeat": 3,
+   "size": 50,
+   "plans": 10000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 6382,
+   "tps": 1277.497115,
+   "ms": 6.262,
+   "walBytes": 71297456,
+   "walPerOperation": 11172
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "read",
+   "mode": "relational",
+   "transactions": 4731,
+   "tps": 947.13577,
+   "ms": 8.447
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "read",
+   "mode": "jsonb",
+   "transactions": 8047,
+   "tps": 1611.226809,
+   "ms": 4.965
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "list",
+   "mode": "relational",
+   "transactions": 354,
+   "tps": 69.62279,
+   "ms": 114.905
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "list",
+   "mode": "jsonb",
+   "transactions": 476,
+   "tps": 93.806393,
+   "ms": 85.282
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "add",
+   "mode": "relational",
+   "transactions": 10369,
+   "tps": 2076.524816,
+   "ms": 3.853,
+   "walBytes": 24504464,
+   "walPerOperation": 2363
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "add",
+   "mode": "jsonb",
+   "transactions": 1472,
+   "tps": 292.826526,
+   "ms": 27.32,
+   "walBytes": 266532440,
+   "walPerOperation": 181068
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "change",
+   "mode": "relational",
+   "transactions": 7258,
+   "tps": 1453.02949,
+   "ms": 5.506,
+   "walBytes": 95510712,
+   "walPerOperation": 13159
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "change",
+   "mode": "jsonb",
+   "transactions": 1718,
+   "tps": 342.088244,
+   "ms": 23.386,
+   "walBytes": 214792376,
+   "walPerOperation": 125025
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "rename",
+   "mode": "relational",
+   "transactions": 10151,
+   "tps": 2032.217179,
+   "ms": 3.937,
+   "walBytes": 6028584,
+   "walPerOperation": 594
+  },
+  {
+   "repeat": 3,
+   "size": 500,
+   "plans": 1000,
+   "operation": "rename",
+   "mode": "jsonb",
+   "transactions": 5434,
+   "tps": 1087.234459,
+   "ms": 7.358,
+   "walBytes": 312554872,
+   "walPerOperation": 57518
+  }
+ ],
+ "wal": [
+  {
+   "size": 3,
+   "operation": "add",
+   "mode": "relational",
+   "walPerOperation": 660
+  },
+  {
+   "size": 3,
+   "operation": "add",
+   "mode": "jsonb",
+   "walPerOperation": 2113
+  },
+  {
+   "size": 3,
+   "operation": "change",
+   "mode": "relational",
+   "walPerOperation": 677
+  },
+  {
+   "size": 3,
+   "operation": "change",
+   "mode": "jsonb",
+   "walPerOperation": 2529
+  },
+  {
+   "size": 3,
+   "operation": "rename",
+   "mode": "relational",
+   "walPerOperation": 684
+  },
+  {
+   "size": 3,
+   "operation": "rename",
+   "mode": "jsonb",
+   "walPerOperation": 2510
+  },
+  {
+   "size": 50,
+   "operation": "add",
+   "mode": "relational",
+   "walPerOperation": 904
+  },
+  {
+   "size": 50,
+   "operation": "add",
+   "mode": "jsonb",
+   "walPerOperation": 13967
+  },
+  {
+   "size": 50,
+   "operation": "change",
+   "mode": "relational",
+   "walPerOperation": 787
+  },
+  {
+   "size": 50,
+   "operation": "change",
+   "mode": "jsonb",
+   "walPerOperation": 12853
+  },
+  {
+   "size": 50,
+   "operation": "rename",
+   "mode": "relational",
+   "walPerOperation": 715
+  },
+  {
+   "size": 50,
+   "operation": "rename",
+   "mode": "jsonb",
+   "walPerOperation": 6657
+  },
+  {
+   "size": 500,
+   "operation": "add",
+   "mode": "relational",
+   "walPerOperation": 882
+  },
+  {
+   "size": 500,
+   "operation": "add",
+   "mode": "jsonb",
+   "walPerOperation": 131517
+  },
+  {
+   "size": 500,
+   "operation": "change",
+   "mode": "relational",
+   "walPerOperation": 811
+  },
+  {
+   "size": 500,
+   "operation": "change",
+   "mode": "jsonb",
+   "walPerOperation": 78063
+  },
+  {
+   "size": 500,
+   "operation": "rename",
+   "mode": "relational",
+   "walPerOperation": 652
+  },
+  {
+   "size": 500,
+   "operation": "rename",
+   "mode": "jsonb",
+   "walPerOperation": 62950
+  }
+ ],
+ "tables": {
+  "3": {
+   "relational": [
+    {
+     "table": "locations",
+     "heap": 36143104,
+     "indexes": 26411008,
+     "toast": 8192,
+     "total": 62603264,
+     "each_index": {
+      "locations_pkey": 6012928,
+      "unique_plan_order": 7225344,
+      "idx_locations_plan_order": 7225344,
+      "idx_locations_coordinates": 5947392
+     }
+    },
+    {
+     "table": "travel_plans",
+     "heap": 9109504,
+     "indexes": 4775936,
+     "toast": 8192,
+     "total": 13926400,
+     "each_index": {
+      "travel_plans_pkey": 2326528,
+      "idx_travel_plans_dates": 507904,
+      "idx_travel_plans_public": 802816,
+      "idx_travel_plans_updated": 1138688
+     }
+    }
+   ],
+   "jsonb": [
+    {
+     "table": "travel_plan_documents",
+     "heap": 102400000,
+     "indexes": 11730944,
+     "toast": 8192,
+     "total": 114196480,
+     "each_index": {
+      "travel_plan_documents_pkey": 2228224,
+      "idx_documents_updated": 1458176,
+      "idx_documents_location_ids": 8044544
+     }
+    }
+   ]
+  },
+  "50": {
+   "relational": [
+    {
+     "table": "locations",
+     "heap": 120471552,
+     "indexes": 108814336,
+     "toast": 8192,
+     "total": 229351424,
+     "each_index": {
+      "locations_pkey": 24379392,
+      "unique_plan_order": 32587776,
+      "idx_locations_plan_order": 32587776,
+      "idx_locations_coordinates": 19259392
+     }
+    },
+    {
+     "table": "travel_plans",
+     "heap": 1826816,
+     "indexes": 876544,
+     "toast": 8192,
+     "total": 2744320,
+     "each_index": {
+      "travel_plans_pkey": 327680,
+      "idx_travel_plans_dates": 122880,
+      "idx_travel_plans_public": 180224,
+      "idx_travel_plans_updated": 245760
+     }
+    }
+   ],
+   "jsonb": [
+    {
+     "table": "travel_plan_documents",
+     "heap": 13656064,
+     "indexes": 28401664,
+     "toast": 82886656,
+     "total": 124977152,
+     "each_index": {
+      "travel_plan_documents_pkey": 335872,
+      "idx_documents_updated": 319488,
+      "idx_documents_location_ids": 27746304
+     }
+    }
+   ]
+  },
+  "500": {
+   "relational": [
+    {
+     "table": "locations",
+     "heap": 120471552,
+     "indexes": 109666304,
+     "toast": 8192,
+     "total": 230203392,
+     "each_index": {
+      "locations_pkey": 24379392,
+      "unique_plan_order": 33013760,
+      "idx_locations_plan_order": 33013760,
+      "idx_locations_coordinates": 19259392
+     }
+    },
+    {
+     "table": "travel_plans",
+     "heap": 188416,
+     "indexes": 172032,
+     "toast": 8192,
+     "total": 401408,
+     "each_index": {
+      "travel_plans_pkey": 57344,
+      "idx_travel_plans_dates": 40960,
+      "idx_travel_plans_public": 32768,
+      "idx_travel_plans_updated": 40960
+     }
+    }
+   ],
+   "jsonb": [
+    {
+     "table": "travel_plan_documents",
+     "heap": 393216,
+     "indexes": 24911872,
+     "toast": 66338816,
+     "total": 91676672,
+     "each_index": {
+      "travel_plan_documents_pkey": 49152,
+      "idx_documents_updated": 57344,
+      "idx_documents_location_ids": 24805376
+     }
+    }
+   ]
+  }
+ },
+ "migration": [
+  {
+   "plans": 1000,
+   "locations": 3000,
+   "times": {
+    "to-jsonb": [
+     783,
+     779,
+     766
+    ],
+    "to-relational": [
+     217,
+     230,
+     233
+    ]
+   }
+  },
+  {
+   "plans": 10000,
+   "locations": 30000,
+   "times": {
+    "to-jsonb": [
+     2528,
+     2359,
+     2450
+    ],
+    "to-relational": [
+     2132,
+     2014,
+     2073
+    ]
+   }
+  },
+  {
+   "plans": 50000,
+   "locations": 150000,
+   "times": {
+    "to-jsonb": [
+     12493,
+     11132,
+     10169
+    ],
+    "to-relational": [
+     12218,
+     10795,
+     10738
+    ]
+   }
+  },
+  {
+   "plans": 10000,
+   "locations": 500000,
+   "times": {
+    "to-jsonb": [
+     24511,
+     22086,
+     26684
+    ],
+    "to-relational": [
+     31312,
+     32796,
+     30693
+    ]
+   }
+  },
+  {
+   "plans": 1000,
+   "locations": 500000,
+   "times": {
+    "to-jsonb": [
+     22854,
+     21946,
+     25848
+    ],
+    "to-relational": [
+     31427,
+     31273,
+     32554
+    ]
+   }
+  }
+ ],
+ "version": "17.12",
+ "finishedAt": "2026-12-31T21:33:27.543Z"
+}

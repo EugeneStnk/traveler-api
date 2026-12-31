@@ -1,0 +1,417 @@
+===== прочитати план: relational, локацій у плані 3, планів 50000 =====
+SELECT p.*, COALESCE( (SELECT json_agg(l ORDER BY l.visit_order) FROM locations l WHERE l.travel_plan_id = p.id), '[]' ) AS locations FROM travel_plans p WHERE p.id = '28027126-0000-4000-8000-100000025000'
+    Index Scan using travel_plans_pkey on travel_plans p  (cost=0.29..24.60 rows=1 width=178) (actual time=0.062..0.063 rows=1 loops=1)
+      Index Cond: (id = '28027126-0000-4000-8000-100000025000'::uuid)
+      Buffers: shared hit=7
+      SubPlan 1
+        ->  Aggregate  (cost=16.29..16.30 rows=1 width=32) (actual time=0.042..0.042 rows=1 loops=1)
+              Buffers: shared hit=4
+              ->  Sort  (cost=16.27..16.28 rows=3 width=225) (actual time=0.023..0.023 rows=3 loops=1)
+                    Sort Key: l.visit_order
+                    Sort Method: quicksort  Memory: 25kB
+                    Buffers: shared hit=4
+                    ->  Bitmap Heap Scan on locations l  (cost=4.44..16.25 rows=3 width=225) (actual time=0.013..0.015 rows=3 loops=1)
+                          Recheck Cond: (travel_plan_id = p.id)
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=4
+                          ->  Bitmap Index Scan on idx_locations_plan_order  (cost=0.00..4.44 rows=3 width=0) (actual time=0.004..0.004 rows=3 loops=1)
+                                Index Cond: (travel_plan_id = p.id)
+                                Buffers: shared hit=3
+    Planning Time: 0.097 ms
+    Execution Time: 0.125 ms
+
+===== отримати список: relational, локацій у плані 3, планів 50000 =====
+SELECT p.*, (SELECT COUNT(*)::int FROM locations l WHERE l.travel_plan_id = p.id) AS location_count FROM travel_plans p ORDER BY p.updated_at DESC
+    Index Scan using idx_travel_plans_updated on travel_plans p  (cost=0.29..227046.29 rows=50000 width=150) (actual time=5.213..114.329 rows=50000 loops=1)
+      Buffers: shared hit=151251
+      SubPlan 1
+        ->  Aggregate  (cost=4.48..4.49 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=50000)
+              Buffers: shared hit=150001
+              ->  Index Only Scan using idx_locations_plan_order on locations l  (cost=0.42..4.47 rows=3 width=0) (actual time=0.001..0.001 rows=3 loops=50000)
+                    Index Cond: (travel_plan_id = p.id)
+                    Heap Fetches: 0
+                    Buffers: shared hit=150001
+    Planning Time: 0.085 ms
+    JIT:
+      Functions: 8
+      Options: Inlining false, Optimization false, Expressions true, Deforming true
+      Timing: Generation 0.430 ms (Deform 0.143 ms), Inlining 0.000 ms, Optimization 0.210 ms, Emission 4.912 ms, Total 5.551 ms
+    Execution Time: 116.961 ms
+
+===== додати локацію: relational, локацій у плані 3, планів 50000 =====
+SELECT id FROM travel_plans WHERE id = '28027126-0000-4000-8000-100000025000' FOR UPDATE
+    LockRows  (cost=0.29..8.32 rows=1 width=22) (actual time=0.047..0.049 rows=1 loops=1)
+      Buffers: shared hit=5
+      ->  Index Scan using travel_plans_pkey on travel_plans  (cost=0.29..8.31 rows=1 width=22) (actual time=0.042..0.042 rows=1 loops=1)
+            Index Cond: (id = '28027126-0000-4000-8000-100000025000'::uuid)
+            Buffers: shared hit=3
+    Planning Time: 0.028 ms
+    Execution Time: 0.065 ms
+INSERT INTO locations (id, travel_plan_id, name, address, latitude, longitude, arrival_date, departure_date, budget, notes) VALUES ('28027126-1000-4000-8000-200000025000', '28027126-0000-4000-8000-100000025000', 'Нове місце', 'вулиця Соборна, 1', 50.9077, 34.7981, '2026-06-01T10:00:00Z', '2026-06-02T10:00:00Z', 100.5, 'Нотатка до нового місця') RETURNING *
+    Insert on locations  (cost=0.00..0.01 rows=1 width=594) (actual time=0.283..0.284 rows=1 loops=1)
+      Buffers: shared hit=20
+      ->  Result  (cost=0.00..0.01 rows=1 width=594) (actual time=0.001..0.001 rows=1 loops=1)
+    Planning Time: 0.019 ms
+    Trigger for constraint locations_travel_plan_id_fkey: time=0.065 calls=1
+    Trigger auto_assign_location_order: time=0.198 calls=1
+    Execution Time: 0.366 ms
+
+===== змінити локацію: relational, локацій у плані 3, планів 50000 =====
+UPDATE locations SET notes = 'Змінена нотатка до місця', version = version + 1 WHERE id = '28027126-0000-4000-8000-100000025000' AND version = 1 RETURNING *
+    Update on locations  (cost=0.42..8.44 rows=1 width=42) (actual time=0.100..0.101 rows=1 loops=1)
+      Buffers: shared hit=26
+      ->  Index Scan using locations_pkey on locations  (cost=0.42..8.44 rows=1 width=42) (actual time=0.020..0.022 rows=1 loops=1)
+            Index Cond: (id = '28027126-0000-4000-8000-100000025000'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=6
+    Planning Time: 0.049 ms
+    Execution Time: 0.126 ms
+
+===== змінити назву плану: relational, локацій у плані 3, планів 50000 =====
+UPDATE travel_plans SET title = 'Нова назва подорожі', version = version + 1 WHERE id = '28027126-0000-4000-8000-100000025000' AND version = 1 RETURNING *
+    Update on travel_plans  (cost=0.29..8.31 rows=1 width=428) (actual time=0.092..0.094 rows=1 loops=1)
+      Buffers: shared hit=20
+      ->  Index Scan using travel_plans_pkey on travel_plans  (cost=0.29..8.31 rows=1 width=428) (actual time=0.022..0.023 rows=1 loops=1)
+            Index Cond: (id = '28027126-0000-4000-8000-100000025000'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=5
+    Planning Time: 0.033 ms
+    Trigger update_travel_plans_updated_at: time=0.007 calls=1
+    Execution Time: 0.120 ms
+
+===== прочитати план: jsonb, локацій у плані 3, планів 50000 =====
+SELECT id, version, updated_at, document, locations FROM travel_plan_documents WHERE id = '28027126-0000-4000-8000-100000025000'
+    Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.29..8.31 rows=1 width=1763) (actual time=0.017..0.018 rows=1 loops=1)
+      Index Cond: (id = '28027126-0000-4000-8000-100000025000'::uuid)
+      Buffers: shared hit=3
+    Planning Time: 0.024 ms
+    Execution Time: 0.032 ms
+
+===== отримати список: jsonb, локацій у плані 3, планів 50000 =====
+SELECT id, version, updated_at, document, cardinality(location_ids) AS location_count FROM travel_plan_documents ORDER BY updated_at DESC
+    Gather Merge  (cost=18390.85..23252.22 rows=41666 width=322) (actual time=23.165..43.213 rows=50000 loops=1)
+      Workers Planned: 2
+      Workers Launched: 2
+      Buffers: shared hit=171 read=12403, temp read=2071 written=2074
+      ->  Sort  (cost=17390.83..17442.91 rows=20833 width=322) (actual time=19.327..21.991 rows=16667 loops=3)
+            Sort Key: updated_at DESC
+            Sort Method: external merge  Disk: 6816kB
+            Buffers: shared hit=171 read=12403, temp read=2071 written=2074
+            Worker 0:  Sort Method: external merge  Disk: 4872kB
+            Worker 1:  Sort Method: external merge  Disk: 4880kB
+            ->  Parallel Seq Scan on travel_plan_documents  (cost=0.00..12760.42 rows=20833 width=322) (actual time=0.023..9.048 rows=16667 loops=3)
+                  Buffers: shared hit=97 read=12403
+    Planning Time: 0.064 ms
+    Execution Time: 45.557 ms
+
+===== додати локацію: jsonb, локацій у плані 3, планів 50000 =====
+UPDATE travel_plan_documents SET locations = locations || jsonb_build_object( 'id', '28027126-1000-4000-8000-200000025000'::uuid, 'name', 'Нове місце'::text, 'address', 'вулиця Соборна, 1'::text, 'latitude', 50.9077::numeric(10,6), 'longitude', 34.7981::numeric(11,6), 'arrival_date', to_char('2026-06-01T10:00:00Z'::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'departure_date', to_char('2026-06-02T10:00:00Z'::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'budget', 100.5::numeric(10,2), 'notes', 'Нотатка до нового місця'::text, 'visit_order', COALESCE((locations -> -1 ->> 'visit_order')::int, 0) + 1, 'version', 1, 'created_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) WHERE id = '28027126-0000-4000-8000-100000025000' RETURNING id, locations -> -1 AS location
+    Update on travel_plan_documents  (cost=0.29..8.34 rows=1 width=38) (actual time=0.448..0.450 rows=1 loops=1)
+      Buffers: shared hit=27
+      ->  Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.29..8.34 rows=1 width=38) (actual time=0.055..0.058 rows=1 loops=1)
+            Index Cond: (id = '28027126-0000-4000-8000-100000025000'::uuid)
+            Buffers: shared hit=5
+    Planning Time: 0.055 ms
+    Trigger check_plan_locations: time=0.222 calls=1
+    Execution Time: 0.491 ms
+
+===== змінити локацію: jsonb, локацій у плані 3, планів 50000 =====
+UPDATE travel_plan_documents SET locations = jsonb_set(locations, ARRAY[(array_position(location_ids, '28027126-0000-4000-8000-100000025000'::uuid) - 1)::text], (locations -> (array_position(location_ids, '28027126-0000-4000-8000-100000025000'::uuid) - 1)) || jsonb_build_object('notes', 'Змінена нотатка до місця'::text) || jsonb_build_object('version', 1::int + 1)) WHERE location_ids @> ARRAY['28027126-0000-4000-8000-100000025000'::uuid] AND (locations -> (array_position(location_ids, '28027126-0000-4000-8000-100000025000'::uuid) - 1) ->> 'version')::int = 1 RETURNING id, locations -> (array_position(location_ids, '28027126-0000-4000-8000-100000025000'::uuid) - 1) AS location
+    Update on travel_plan_documents  (cost=18.34..913.08 rows=1 width=38) (actual time=0.382..0.400 rows=1 loops=1)
+      Buffers: shared hit=25
+      ->  Bitmap Heap Scan on travel_plan_documents  (cost=18.34..913.08 rows=1 width=38) (actual time=0.044..0.062 rows=1 loops=1)
+            Recheck Cond: (location_ids @> '{28027126-0000-4000-8000-100000025000}'::uuid[])
+            Filter: ((((locations -> (array_position(location_ids, '28027126-0000-4000-8000-100000025000'::uuid) - 1)) ->> 'version'::text))::integer = 1)
+            Heap Blocks: exact=2
+            Buffers: shared hit=6
+            ->  Bitmap Index Scan on idx_documents_location_ids  (cost=0.00..18.34 rows=250 width=0) (actual time=0.012..0.012 rows=2 loops=1)
+                  Index Cond: (location_ids @> '{28027126-0000-4000-8000-100000025000}'::uuid[])
+                  Buffers: shared hit=4
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.046 ms
+    Trigger check_plan_locations: time=0.234 calls=1
+    Execution Time: 0.446 ms
+
+===== змінити назву плану: jsonb, локацій у плані 3, планів 50000 =====
+UPDATE travel_plan_documents SET document = document || jsonb_build_object('title', 'Нова назва подорожі'::text), version = version + 1, updated_at = now() WHERE id = '28027126-0000-4000-8000-100000025000' AND version = 1 RETURNING id, version, updated_at, document
+    Update on travel_plan_documents  (cost=0.29..8.32 rows=1 width=50) (actual time=0.162..0.164 rows=1 loops=1)
+      Buffers: shared hit=24
+      ->  Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.29..8.32 rows=1 width=50) (actual time=0.026..0.028 rows=1 loops=1)
+            Index Cond: (id = '28027126-0000-4000-8000-100000025000'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=5
+    Planning Time: 0.034 ms
+    Execution Time: 0.219 ms
+
+===== прочитати план: relational, локацій у плані 50, планів 10000 =====
+SELECT p.*, COALESCE( (SELECT json_agg(l ORDER BY l.visit_order) FROM locations l WHERE l.travel_plan_id = p.id), '[]' ) AS locations FROM travel_plans p WHERE p.id = '31605425-0000-4000-8000-100000005000'
+    Index Scan using travel_plans_pkey on travel_plans p  (cost=0.29..206.66 rows=1 width=177) (actual time=0.341..0.342 rows=1 loops=1)
+      Index Cond: (id = '31605425-0000-4000-8000-100000005000'::uuid)
+      Buffers: shared hit=8
+      SubPlan 1
+        ->  Aggregate  (cost=198.35..198.36 rows=1 width=32) (actual time=0.309..0.310 rows=1 loops=1)
+              Buffers: shared hit=5
+              ->  Sort  (cost=198.10..198.22 rows=50 width=225) (actual time=0.057..0.060 rows=50 loops=1)
+                    Sort Key: l.visit_order
+                    Sort Method: quicksort  Memory: 37kB
+                    Buffers: shared hit=5
+                    ->  Bitmap Heap Scan on locations l  (cost=4.81..196.69 rows=50 width=225) (actual time=0.024..0.041 rows=50 loops=1)
+                          Recheck Cond: (travel_plan_id = p.id)
+                          Heap Blocks: exact=2
+                          Buffers: shared hit=5
+                          ->  Bitmap Index Scan on idx_locations_plan_order  (cost=0.00..4.80 rows=50 width=0) (actual time=0.011..0.011 rows=50 loops=1)
+                                Index Cond: (travel_plan_id = p.id)
+                                Buffers: shared hit=3
+    Planning Time: 0.068 ms
+    Execution Time: 0.446 ms
+
+===== отримати список: relational, локацій у плані 50, планів 10000 =====
+SELECT p.*, (SELECT COUNT(*)::int FROM locations l WHERE l.travel_plan_id = p.id) AS location_count FROM travel_plans p ORDER BY p.updated_at DESC
+    Index Scan using idx_travel_plans_updated on travel_plans p  (cost=0.29..54846.29 rows=10000 width=149) (actual time=0.066..84.653 rows=10000 loops=1)
+      Buffers: shared hit=32849 read=13
+      SubPlan 1
+        ->  Aggregate  (cost=5.42..5.44 rows=1 width=4) (actual time=0.008..0.008 rows=1 loops=10000)
+              Buffers: shared hit=32610
+              ->  Index Only Scan using idx_locations_plan_order on locations l  (cost=0.42..5.30 rows=50 width=0) (actual time=0.003..0.006 rows=50 loops=10000)
+                    Index Cond: (travel_plan_id = p.id)
+                    Heap Fetches: 0
+                    Buffers: shared hit=32610
+    Planning Time: 0.094 ms
+    Execution Time: 85.190 ms
+
+===== додати локацію: relational, локацій у плані 50, планів 10000 =====
+SELECT id FROM travel_plans WHERE id = '31605425-0000-4000-8000-100000005000' FOR UPDATE
+    LockRows  (cost=0.29..8.31 rows=1 width=22) (actual time=0.031..0.033 rows=1 loops=1)
+      Buffers: shared hit=5
+      ->  Index Scan using travel_plans_pkey on travel_plans  (cost=0.29..8.30 rows=1 width=22) (actual time=0.025..0.026 rows=1 loops=1)
+            Index Cond: (id = '31605425-0000-4000-8000-100000005000'::uuid)
+            Buffers: shared hit=3
+    Planning Time: 0.037 ms
+    Execution Time: 0.053 ms
+INSERT INTO locations (id, travel_plan_id, name, address, latitude, longitude, arrival_date, departure_date, budget, notes) VALUES ('31605425-1000-4000-8000-200000005000', '31605425-0000-4000-8000-100000005000', 'Нове місце', 'вулиця Соборна, 1', 50.9077, 34.7981, '2026-06-01T10:00:00Z', '2026-06-02T10:00:00Z', 100.5, 'Нотатка до нового місця') RETURNING *
+    Insert on locations  (cost=0.00..0.01 rows=1 width=594) (actual time=0.331..0.331 rows=1 loops=1)
+      Buffers: shared hit=20
+      ->  Result  (cost=0.00..0.01 rows=1 width=594) (actual time=0.001..0.001 rows=1 loops=1)
+    Planning Time: 0.019 ms
+    Trigger for constraint locations_travel_plan_id_fkey: time=0.072 calls=1
+    Trigger auto_assign_location_order: time=0.163 calls=1
+    Execution Time: 0.421 ms
+
+===== змінити локацію: relational, локацій у плані 50, планів 10000 =====
+UPDATE locations SET notes = 'Змінена нотатка до місця', version = version + 1 WHERE id = '31605425-0000-4000-8000-100000005000' AND version = 1 RETURNING *
+    Update on locations  (cost=0.42..8.44 rows=1 width=42) (actual time=0.129..0.131 rows=1 loops=1)
+      Buffers: shared hit=26
+      ->  Index Scan using locations_pkey on locations  (cost=0.42..8.44 rows=1 width=42) (actual time=0.024..0.025 rows=1 loops=1)
+            Index Cond: (id = '31605425-0000-4000-8000-100000005000'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=6
+    Planning Time: 0.032 ms
+    Execution Time: 0.163 ms
+
+===== змінити назву плану: relational, локацій у плані 50, планів 10000 =====
+UPDATE travel_plans SET title = 'Нова назва подорожі', version = version + 1 WHERE id = '31605425-0000-4000-8000-100000005000' AND version = 1 RETURNING *
+    Update on travel_plans  (cost=0.29..8.31 rows=1 width=428) (actual time=0.122..0.124 rows=1 loops=1)
+      Buffers: shared hit=20
+      ->  Index Scan using travel_plans_pkey on travel_plans  (cost=0.29..8.31 rows=1 width=428) (actual time=0.035..0.036 rows=1 loops=1)
+            Index Cond: (id = '31605425-0000-4000-8000-100000005000'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=5
+    Planning Time: 0.034 ms
+    Trigger update_travel_plans_updated_at: time=0.007 calls=1
+    Execution Time: 0.154 ms
+
+===== прочитати план: jsonb, локацій у плані 50, планів 10000 =====
+SELECT id, version, updated_at, document, locations FROM travel_plan_documents WHERE id = '31605425-0000-4000-8000-100000005000'
+    Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.29..8.30 rows=1 width=336) (actual time=0.018..0.019 rows=1 loops=1)
+      Index Cond: (id = '31605425-0000-4000-8000-100000005000'::uuid)
+      Buffers: shared hit=3
+    Planning Time: 0.025 ms
+    Execution Time: 0.032 ms
+
+===== отримати список: jsonb, локацій у плані 50, планів 10000 =====
+SELECT id, version, updated_at, document, cardinality(location_ids) AS location_count FROM travel_plan_documents ORDER BY updated_at DESC
+    Sort  (cost=2456.39..2481.39 rows=10000 width=322) (actual time=6.838..7.613 rows=10000 loops=1)
+      Sort Key: updated_at DESC
+      Sort Method: quicksort  Memory: 3627kB
+      Buffers: shared hit=1667
+      ->  Seq Scan on travel_plan_documents  (cost=0.00..1792.00 rows=10000 width=322) (actual time=0.007..3.182 rows=10000 loops=1)
+            Buffers: shared hit=1667
+    Planning Time: 0.073 ms
+    Execution Time: 8.108 ms
+
+===== додати локацію: jsonb, локацій у плані 50, планів 10000 =====
+UPDATE travel_plan_documents SET locations = locations || jsonb_build_object( 'id', '31605425-1000-4000-8000-200000005000'::uuid, 'name', 'Нове місце'::text, 'address', 'вулиця Соборна, 1'::text, 'latitude', 50.9077::numeric(10,6), 'longitude', 34.7981::numeric(11,6), 'arrival_date', to_char('2026-06-01T10:00:00Z'::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'departure_date', to_char('2026-06-02T10:00:00Z'::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'budget', 100.5::numeric(10,2), 'notes', 'Нотатка до нового місця'::text, 'visit_order', COALESCE((locations -> -1 ->> 'visit_order')::int, 0) + 1, 'version', 1, 'created_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) WHERE id = '31605425-0000-4000-8000-100000005000' RETURNING id, locations -> -1 AS location
+    Update on travel_plan_documents  (cost=0.29..8.33 rows=1 width=38) (actual time=1.399..1.447 rows=1 loops=1)
+      Buffers: shared hit=197 dirtied=2 written=1
+      ->  Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.29..8.33 rows=1 width=38) (actual time=0.278..0.326 rows=1 loops=1)
+            Index Cond: (id = '31605425-0000-4000-8000-100000005000'::uuid)
+            Buffers: shared hit=11
+    Planning Time: 0.059 ms
+    Trigger check_plan_locations: time=0.475 calls=1
+    Execution Time: 1.521 ms
+
+===== змінити локацію: jsonb, локацій у плані 50, планів 10000 =====
+UPDATE travel_plan_documents SET locations = jsonb_set(locations, ARRAY[(array_position(location_ids, '31605425-0000-4000-8000-100000005000'::uuid) - 1)::text], (locations -> (array_position(location_ids, '31605425-0000-4000-8000-100000005000'::uuid) - 1)) || jsonb_build_object('notes', 'Змінена нотатка до місця'::text) || jsonb_build_object('version', 1::int + 1)) WHERE location_ids @> ARRAY['31605425-0000-4000-8000-100000005000'::uuid] AND (locations -> (array_position(location_ids, '31605425-0000-4000-8000-100000005000'::uuid) - 1) ->> 'version')::int = 1 RETURNING id, locations -> (array_position(location_ids, '31605425-0000-4000-8000-100000005000'::uuid) - 1) AS location
+    Update on travel_plan_documents  (cost=17.35..192.91 rows=1 width=38) (actual time=1.329..1.423 rows=1 loops=1)
+      Buffers: shared hit=198 dirtied=1 written=1
+      ->  Bitmap Heap Scan on travel_plan_documents  (cost=17.35..192.91 rows=1 width=38) (actual time=0.292..0.385 rows=1 loops=1)
+            Recheck Cond: (location_ids @> '{31605425-0000-4000-8000-100000005000}'::uuid[])
+            Filter: ((((locations -> (array_position(location_ids, '31605425-0000-4000-8000-100000005000'::uuid) - 1)) ->> 'version'::text))::integer = 1)
+            Heap Blocks: exact=2
+            Buffers: shared hit=15
+            ->  Bitmap Index Scan on idx_documents_location_ids  (cost=0.00..17.35 rows=50 width=0) (actual time=0.013..0.013 rows=2 loops=1)
+                  Index Cond: (location_ids @> '{31605425-0000-4000-8000-100000005000}'::uuid[])
+                  Buffers: shared hit=4
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.048 ms
+    Trigger check_plan_locations: time=0.399 calls=1
+    Execution Time: 1.485 ms
+
+===== змінити назву плану: jsonb, локацій у плані 50, планів 10000 =====
+UPDATE travel_plan_documents SET document = document || jsonb_build_object('title', 'Нова назва подорожі'::text), version = version + 1, updated_at = now() WHERE id = '31605425-0000-4000-8000-100000005000' AND version = 1 RETURNING id, version, updated_at, document
+    Update on travel_plan_documents  (cost=0.29..8.31 rows=1 width=50) (actual time=0.279..0.281 rows=1 loops=1)
+      Buffers: shared hit=165
+      ->  Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.29..8.31 rows=1 width=50) (actual time=0.027..0.029 rows=1 loops=1)
+            Index Cond: (id = '31605425-0000-4000-8000-100000005000'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=5
+    Planning Time: 0.033 ms
+    Execution Time: 0.341 ms
+
+===== прочитати план: relational, локацій у плані 500, планів 1000 =====
+SELECT p.*, COALESCE( (SELECT json_agg(l ORDER BY l.visit_order) FROM locations l WHERE l.travel_plan_id = p.id), '[]' ) AS locations FROM travel_plans p WHERE p.id = '57160542-0000-4000-8000-100000000500'
+    Index Scan using travel_plans_pkey on travel_plans p  (cost=0.28..1761.79 rows=1 width=177) (actual time=2.213..2.216 rows=1 loops=1)
+      Index Cond: (id = '57160542-0000-4000-8000-100000000500'::uuid)
+      Buffers: shared hit=25
+      SubPlan 1
+        ->  Aggregate  (cost=1753.49..1753.50 rows=1 width=32) (actual time=2.109..2.110 rows=1 loops=1)
+              Buffers: shared hit=22
+              ->  Sort  (cost=1750.99..1752.24 rows=500 width=225) (actual time=0.395..0.414 rows=500 loops=1)
+                    Sort Key: l.visit_order
+                    Sort Method: quicksort  Memory: 150kB
+                    Buffers: shared hit=22
+                    ->  Bitmap Heap Scan on locations l  (cost=24.30..1728.57 rows=500 width=225) (actual time=0.080..0.293 rows=500 loops=1)
+                          Recheck Cond: (travel_plan_id = p.id)
+                          Heap Blocks: exact=15
+                          Buffers: shared hit=22
+                          ->  Bitmap Index Scan on idx_locations_plan_order  (cost=0.00..24.17 rows=500 width=0) (actual time=0.061..0.061 rows=500 loops=1)
+                                Index Cond: (travel_plan_id = p.id)
+                                Buffers: shared hit=7
+    Planning Time: 0.086 ms
+    Execution Time: 2.372 ms
+
+===== отримати список: relational, локацій у плані 500, планів 1000 =====
+SELECT p.*, (SELECT COUNT(*)::int FROM locations l WHERE l.travel_plan_id = p.id) AS location_count FROM travel_plans p ORDER BY p.updated_at DESC
+    Index Scan using idx_travel_plans_updated on travel_plans p  (cost=0.28..30496.28 rows=1000 width=149) (actual time=0.105..65.406 rows=1000 loops=1)
+      Buffers: shared hit=6867
+      SubPlan 1
+        ->  Aggregate  (cost=30.42..30.44 rows=1 width=4) (actual time=0.064..0.064 rows=1 loops=1000)
+              Buffers: shared hit=6840
+              ->  Index Only Scan using idx_locations_plan_order on locations l  (cost=0.42..29.17 rows=500 width=0) (actual time=0.004..0.044 rows=500 loops=1000)
+                    Index Cond: (travel_plan_id = p.id)
+                    Heap Fetches: 0
+                    Buffers: shared hit=6840
+    Planning Time: 0.108 ms
+    Execution Time: 65.548 ms
+
+===== додати локацію: relational, локацій у плані 500, планів 1000 =====
+SELECT id FROM travel_plans WHERE id = '57160542-0000-4000-8000-100000000500' FOR UPDATE
+    LockRows  (cost=0.28..8.30 rows=1 width=22) (actual time=0.024..0.025 rows=1 loops=1)
+      Buffers: shared hit=5
+      ->  Index Scan using travel_plans_pkey on travel_plans  (cost=0.28..8.29 rows=1 width=22) (actual time=0.019..0.020 rows=1 loops=1)
+            Index Cond: (id = '57160542-0000-4000-8000-100000000500'::uuid)
+            Buffers: shared hit=3
+    Planning Time: 0.026 ms
+    Execution Time: 0.045 ms
+INSERT INTO locations (id, travel_plan_id, name, address, latitude, longitude, arrival_date, departure_date, budget, notes) VALUES ('57160542-1000-4000-8000-200000000500', '57160542-0000-4000-8000-100000000500', 'Нове місце', 'вулиця Соборна, 1', 50.9077, 34.7981, '2026-06-01T10:00:00Z', '2026-06-02T10:00:00Z', 100.5, 'Нотатка до нового місця') RETURNING *
+    Insert on locations  (cost=0.00..0.01 rows=1 width=594) (actual time=0.324..0.325 rows=1 loops=1)
+      Buffers: shared hit=20
+      ->  Result  (cost=0.00..0.01 rows=1 width=594) (actual time=0.002..0.002 rows=1 loops=1)
+    Planning Time: 0.020 ms
+    Trigger for constraint locations_travel_plan_id_fkey: time=0.082 calls=1
+    Trigger auto_assign_location_order: time=0.198 calls=1
+    Execution Time: 0.429 ms
+
+===== змінити локацію: relational, локацій у плані 500, планів 1000 =====
+UPDATE locations SET notes = 'Змінена нотатка до місця', version = version + 1 WHERE id = '57160542-0000-4000-8000-100000000500' AND version = 1 RETURNING *
+    Update on locations  (cost=0.42..8.44 rows=1 width=42) (actual time=0.110..0.112 rows=1 loops=1)
+      Buffers: shared hit=26
+      ->  Index Scan using locations_pkey on locations  (cost=0.42..8.44 rows=1 width=42) (actual time=0.027..0.029 rows=1 loops=1)
+            Index Cond: (id = '57160542-0000-4000-8000-100000000500'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=6
+    Planning Time: 0.033 ms
+    Execution Time: 0.148 ms
+
+===== змінити назву плану: relational, локацій у плані 500, планів 1000 =====
+UPDATE travel_plans SET title = 'Нова назва подорожі', version = version + 1 WHERE id = '57160542-0000-4000-8000-100000000500' AND version = 1 RETURNING *
+    Update on travel_plans  (cost=0.28..8.30 rows=1 width=428) (actual time=0.111..0.113 rows=1 loops=1)
+      Buffers: shared hit=20
+      ->  Index Scan using travel_plans_pkey on travel_plans  (cost=0.28..8.30 rows=1 width=428) (actual time=0.033..0.035 rows=1 loops=1)
+            Index Cond: (id = '57160542-0000-4000-8000-100000000500'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=5
+    Planning Time: 0.037 ms
+    Trigger update_travel_plans_updated_at: time=0.008 calls=1
+    Execution Time: 0.152 ms
+
+===== прочитати план: jsonb, локацій у плані 500, планів 1000 =====
+SELECT id, version, updated_at, document, locations FROM travel_plan_documents WHERE id = '57160542-0000-4000-8000-100000000500'
+    Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.28..8.29 rows=1 width=333) (actual time=0.023..0.023 rows=1 loops=1)
+      Index Cond: (id = '57160542-0000-4000-8000-100000000500'::uuid)
+      Buffers: shared hit=3
+    Planning Time: 0.030 ms
+    Execution Time: 0.039 ms
+
+===== отримати список: jsonb, локацій у плані 500, планів 1000 =====
+SELECT id, version, updated_at, document, cardinality(location_ids) AS location_count FROM travel_plan_documents ORDER BY updated_at DESC
+    Sort  (cost=110.33..112.83 rows=1000 width=319) (actual time=29.078..29.131 rows=1000 loops=1)
+      Sort Key: updated_at DESC
+      Sort Method: quicksort  Memory: 360kB
+      Buffers: shared hit=3048
+      ->  Seq Scan on travel_plan_documents  (cost=0.00..60.50 rows=1000 width=319) (actual time=0.056..28.181 rows=1000 loops=1)
+            Buffers: shared hit=3048
+    Planning Time: 0.051 ms
+    Execution Time: 29.226 ms
+
+===== додати локацію: jsonb, локацій у плані 500, планів 1000 =====
+UPDATE travel_plan_documents SET locations = locations || jsonb_build_object( 'id', '57160542-1000-4000-8000-200000000500'::uuid, 'name', 'Нове місце'::text, 'address', 'вулиця Соборна, 1'::text, 'latitude', 50.9077::numeric(10,6), 'longitude', 34.7981::numeric(11,6), 'arrival_date', to_char('2026-06-01T10:00:00Z'::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'departure_date', to_char('2026-06-02T10:00:00Z'::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'budget', 100.5::numeric(10,2), 'notes', 'Нотатка до нового місця'::text, 'visit_order', COALESCE((locations -> -1 ->> 'visit_order')::int, 0) + 1, 'version', 1, 'created_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) WHERE id = '57160542-0000-4000-8000-100000000500' RETURNING id, locations -> -1 AS location
+    Update on travel_plan_documents  (cost=0.28..8.32 rows=1 width=38) (actual time=8.954..9.076 rows=1 loops=1)
+      Buffers: shared hit=1702 dirtied=8 written=8
+      ->  Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.28..8.32 rows=1 width=38) (actual time=1.619..1.741 rows=1 loops=1)
+            Index Cond: (id = '57160542-0000-4000-8000-100000000500'::uuid)
+            Buffers: shared hit=25
+    Planning Time: 0.068 ms
+    Trigger check_plan_locations: time=2.733 calls=1
+    Execution Time: 9.154 ms
+
+===== змінити локацію: jsonb, локацій у плані 500, планів 1000 =====
+UPDATE travel_plan_documents SET locations = jsonb_set(locations, ARRAY[(array_position(location_ids, '57160542-0000-4000-8000-100000000500'::uuid) - 1)::text], (locations -> (array_position(location_ids, '57160542-0000-4000-8000-100000000500'::uuid) - 1)) || jsonb_build_object('notes', 'Змінена нотатка до місця'::text) || jsonb_build_object('version', 1::int + 1)) WHERE location_ids @> ARRAY['57160542-0000-4000-8000-100000000500'::uuid] AND (locations -> (array_position(location_ids, '57160542-0000-4000-8000-100000000500'::uuid) - 1) ->> 'version')::int = 1 RETURNING id, locations -> (array_position(location_ids, '57160542-0000-4000-8000-100000000500'::uuid) - 1) AS location
+    Update on travel_plan_documents  (cost=17.12..32.46 rows=1 width=38) (actual time=9.232..9.408 rows=1 loops=1)
+      Buffers: shared hit=1712 dirtied=8 written=8
+      ->  Bitmap Heap Scan on travel_plan_documents  (cost=17.12..32.46 rows=1 width=38) (actual time=2.099..2.264 rows=1 loops=1)
+            Recheck Cond: (location_ids @> '{57160542-0000-4000-8000-100000000500}'::uuid[])
+            Filter: ((((locations -> (array_position(location_ids, '57160542-0000-4000-8000-100000000500'::uuid) - 1)) ->> 'version'::text))::integer = 1)
+            Heap Blocks: exact=2
+            Buffers: shared hit=45
+            ->  Bitmap Index Scan on idx_documents_location_ids  (cost=0.00..17.12 rows=5 width=0) (actual time=0.015..0.016 rows=2 loops=1)
+                  Index Cond: (location_ids @> '{57160542-0000-4000-8000-100000000500}'::uuid[])
+                  Buffers: shared hit=4
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.073 ms
+    Trigger check_plan_locations: time=2.634 calls=1
+    Execution Time: 9.491 ms
+
+===== змінити назву плану: jsonb, локацій у плані 500, планів 1000 =====
+UPDATE travel_plan_documents SET document = document || jsonb_build_object('title', 'Нова назва подорожі'::text), version = version + 1, updated_at = now() WHERE id = '57160542-0000-4000-8000-100000000500' AND version = 1 RETURNING id, version, updated_at, document
+    Update on travel_plan_documents  (cost=0.28..8.30 rows=1 width=50) (actual time=1.410..1.414 rows=1 loops=1)
+      Buffers: shared hit=1518
+      ->  Index Scan using travel_plan_documents_pkey on travel_plan_documents  (cost=0.28..8.30 rows=1 width=50) (actual time=0.026..0.030 rows=1 loops=1)
+            Index Cond: (id = '57160542-0000-4000-8000-100000000500'::uuid)
+            Filter: (version = 1)
+            Buffers: shared hit=5
+    Planning Time: 0.039 ms
+    Execution Time: 1.453 ms

@@ -1,0 +1,6 @@
+Зміна назви плану з 500 локаціями в JSONB, 100 змін, full_page_writes=off.
+Повторити: порожня база PostgreSQL 17 з db/migrations, далі psql -f storage-hot.sql
+
+з індексом updated_at, fillfactor 50: WAL на операцію 52993 байт, HOT: 0 з 100
+без індексу updated_at, fillfactor 50: WAL на операцію 289 байт, HOT: 100 з 100
+без GIN, з індексом updated_at: WAL на операцію 429 байт
