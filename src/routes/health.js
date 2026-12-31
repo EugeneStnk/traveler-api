@@ -2,6 +2,7 @@ import { dbStats, pool } from '../db.js';
 import { cacheStats } from '../plan-cache.js';
 import { SHARD_KEYS } from '../shard-map.js';
 import { onShard, shardEntry, shardStats } from '../shards.js';
+import { storage } from '../storage/index.js';
 
 const TIMEOUT_MS = 2000; // a stopped server must not delay the answer about the others
 
@@ -28,7 +29,7 @@ async function check(probe) {
 }
 
 // Needs the rights on the table, so it also notices that the database has been moved
-const probeShard = (target) => target.query('SELECT 1 FROM travel_plans LIMIT 0');
+const probeShard = (target) => target.query(`SELECT 1 FROM ${storage.TABLE} LIMIT 0`);
 
 /** degraded: some databases do not answer, the plans of the others are available. */
 async function checkShards() {

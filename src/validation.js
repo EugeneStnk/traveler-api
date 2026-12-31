@@ -12,7 +12,11 @@ const money = z
   .max(99999999.99)
   .refine((n) => /^\d+(\.\d{1,2})?$/.test(String(n)), 'at most 2 decimal places');
 
-const dateTime = z.iso.datetime({ offset: true });
+// In UTC the year must keep 4 digits: other timestamps cannot be written in ISO 8601
+const dateTime = z.iso.datetime({ offset: true }).refine((s) => {
+  const year = new Date(s).getUTCFullYear();
+  return year >= 1 && year <= 9999;
+}, 'must be between the years 1 and 9999');
 
 // ISO dates compare correctly as strings, timestamps need Date.
 const datesInOrder = (d) => !d.start_date || !d.end_date || d.end_date >= d.start_date;

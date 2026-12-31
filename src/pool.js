@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { config } from './config.js';
 import { exposeGauge } from './metrics.js';
+import { verifyStorage } from './storage/marker.js';
 
 // DECIMAL -> JS number (precision here is at most 10-11 digits, so it is safe).
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number);
@@ -27,6 +28,8 @@ exposeGauge('db_pool_size', 'The largest number of connections', ['database', 's
 export function createPool(settings, name) {
   const pool = new pg.Pool({
     connectionTimeoutMillis: 5000,
+    application_name: 'traveler-api', // storage migrations close these connections
+    verify: verifyStorage,
     // A space inside a value of the PostgreSQL "options" parameter must be escaped
     options: `-c default_transaction_isolation=${config.isolation.replace(' ', '\\ ')}`,
     ...settings,

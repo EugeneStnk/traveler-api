@@ -20,7 +20,14 @@ export const versionConflict = (what, currentVersion) =>
 
 /** Translates known errors into HTTP responses; everything else becomes a 500. */
 function toHttpError(err) {
-  if (err instanceof HttpError) return err;
+  if (err instanceof HttpError) {
+    if (err.explanation) console.error(err.explanation);
+    return err;
+  }
+  // The trigger storage_guard: the data has been migrated while this process was working
+  if (err.code === 'TS001') {
+    return new HttpError(503, { error: 'The storage has been changed, the application must be restarted' });
+  }
 
   // Errors of express.json(): malformed JSON, too large body, wrong charset
   if (err.type?.startsWith('entity.') || err.type?.endsWith('.unsupported')) {

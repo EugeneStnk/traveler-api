@@ -4,8 +4,14 @@ if (!ISOLATION_LEVELS.includes(isolation)) {
   throw new Error(`DB_ISOLATION must be one of: ${ISOLATION_LEVELS.join(', ')}`);
 }
 
+const storage = process.env.STORAGE || 'relational';
+if (!['relational', 'jsonb'].includes(storage)) {
+  throw new Error('STORAGE must be one of: relational, jsonb');
+}
+
 export const config = {
   isolation,
+  storage, // must be the same as in the database, see npm run storage -- status
   databaseUrl:
     process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5432/traveler',
   port: Number(process.env.PORT ?? 4567),

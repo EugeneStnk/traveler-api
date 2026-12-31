@@ -4,6 +4,7 @@ import { exposeCounter, measureDb, metricsEnabled } from './metrics.js';
 import { createPool } from './pool.js';
 import { SHARD_KEYS, shardKey } from './shard-map.js';
 import { closeShards, onShard, refreshMap } from './shards.js';
+import { StorageMismatch } from './storage/marker.js';
 
 const MAX_ATTEMPTS = 100;
 export const dbStats = { isolation: config.isolation, retries: 0 };
@@ -92,18 +93,15 @@ export const dbFor = (id) => databases.all ?? databases[shardKey(id)];
 /** Every database: one, or sixteen if sharding is on. */
 export const allDbs = Object.values(databases);
 
-export const openDb = () => (pool ? undefined : refreshMap());
-export const closeDb = () => (pool ? pool.end() : closeShards());
-
-/**
- * Builds the "a = $1, b = $2" part of an UPDATE from the fields that were sent.
- * Column names come only from the `columns` whitelist, values go as parameters.
- */
-export function buildSet(columns, data, params) {
-  return columns
-    .filter((column) => data[column] !== undefined)
-    .map((column) => {
-      params.push(data[column]);
-      return `${column} = $${params.length}`;
-    });
+export async function openDb() {
+  if (!pool) await refreshMap();
+  // Every new connection checks the storage. A database that does not answer now is checked
+  // when it does, so its absence must not delay the start
+  const checks = allDbs.map((db) =>
+    db.query('SELECT 1').catch((err) => {
+      if (err instanceof StorageMismatch) throw err;
+    }),
+  );
+  await Promise.race([Promise.all(checks), sleep(5000, undefined, { ref: false })]);
 }
+export const closeDb = () => (pool ? pool.end() : closeShards());
