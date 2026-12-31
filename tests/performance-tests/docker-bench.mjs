@@ -8,9 +8,14 @@
  *   node docker-bench.mjs load --replication=physical   -> reports/load-docker-physical-*
  *   node docker-bench.mjs load --sharding=small         -> reports/load-docker-sharding-small-*
  *
+ *   node docker-bench.mjs load --monitoring              -> reports/load-docker-monitoring-*
+ *
  * Без --replication працює лише головна база, інакше - вона та одна репліка.
  * --sharding: none - одна база (2 CPU, 1 ГБ), small - 16 баз на 4 серверах, які разом мають
  * ті самі ресурси (по 0.5 CPU і 256 МБ), large - 4 сервери по 2 CPU і 1 ГБ.
+ *
+ * --monitoring вмикає метрики, Prometheus, Grafana та експортери, --screenshots ще й зберігає
+ * знімки дашбордів у docs/images/monitoring одразу після навантаження.
  *
  * Кожен тест починається з чистої бази в окремому проєкті Compose, тому дані
  * основного стеку (docker compose up) не змінюються. Порт 4567 має бути вільним.
@@ -20,6 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import { capture } from '../monitoring/screenshots.mjs';
 
 const TESTS = ['smoke', 'load', 'stress', 'spike', 'endurance', 'capacity'];
 const MODES = {
@@ -46,14 +52,22 @@ const SHARDING = {
 };
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { replication: { type: 'string' }, sharding: { type: 'string' } },
+  options: {
+    replication: { type: 'string' },
+    sharding: { type: 'string' },
+    monitoring: { type: 'boolean' },
+    screenshots: { type: 'boolean' },
+  },
 });
 const mode = values.sharding ? SHARDING[values.sharding] : MODES[values.replication ?? 'none'];
-const defaultLabel = values.sharding ? `sharding-${values.sharding}` : values.replication;
+const defaultLabel =
+  [values.sharding ? `sharding-${values.sharding}` : values.replication, values.monitoring && 'monitoring']
+    .filter(Boolean)
+    .join('-') || undefined;
 const [test, label = defaultLabel] = positionals;
-if (!TESTS.includes(test) || !mode || (values.sharding && values.replication) || (label && !/^[\w-]+$/.test(label))) {
+if (!TESTS.includes(test) || !mode || (values.replication && (values.sharding || values.monitoring)) || (values.screenshots && !values.monitoring) || (label && !/^[\w-]+$/.test(label))) {
   console.error(
-    `Використання: node docker-bench.mjs <${TESTS.join('|')}> [мітка] [--replication=${Object.keys(MODES).join('|')} | --sharding=${Object.keys(SHARDING).join('|')}]`,
+    `Використання: node docker-bench.mjs <${TESTS.join('|')}> [мітка] [--replication=${Object.keys(MODES).join('|')} | --sharding=${Object.keys(SHARDING).join('|')}] [--monitoring [--screenshots]]`,
   );
   process.exit(1);
 }
@@ -63,6 +77,22 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const result = `${test}-docker${label ? `-${label}` : ''}`;
 const replicated = (values.replication ?? 'none') !== 'none';
 const SERVICES = mode.services ?? ['web', 'db', ...(replicated ? ['replica1'] : [])];
+const sharding = Boolean(mode.services);
+const MONITORING = {
+  file: sharding ? 'docker-compose.monitoring.sharded.yml' : 'docker-compose.monitoring.yml',
+  services: ['prometheus', 'grafana', ...(sharding ? ['00', '01', '02', '03'] : ['db']).map((name) => `exporter-${name}`)],
+  env: {
+    MONITORING_TARGETS: 'primary',
+    MONITORING_SERVERS: 'db', // лише для режиму з однією базою
+    MONITORING_DB_PASSWORD: randomBytes(18).toString('hex'),
+    GRAFANA_ADMIN_PASSWORD: randomBytes(18).toString('hex'),
+  },
+};
+if (values.monitoring) {
+  SERVICES.push(...MONITORING.services);
+  mode.files.push(MONITORING.file);
+  Object.assign(process.env, MONITORING.env); // пароль Grafana потрібен і для знімків
+}
 const env = {
   ...process.env,
   ...mode.env,
@@ -180,6 +210,9 @@ try {
   running = false;
   await watching;
 
+  if (values.screenshots) {
+    await capture(sharding ? 'sharding-' : 'single-', ['overview', 'databases', 'targets'], started - 30_000, Date.now());
+  }
   docker('compose', 'ps');
   if (samples.length > 0) {
     const summary = summarize(samples);
