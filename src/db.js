@@ -1,11 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { config } from './config.js';
+import { exposeCounter, measureDb, metricsEnabled } from './metrics.js';
 import { createPool } from './pool.js';
 import { SHARD_KEYS, shardKey } from './shard-map.js';
 import { closeShards, onShard, refreshMap } from './shards.js';
 
 const MAX_ATTEMPTS = 100;
 export const dbStats = { isolation: config.isolation, retries: 0 };
+exposeCounter('db_retries_total', 'Transactions repeated because of a conflict', () => dbStats.retries);
 
 /**
  * Above READ COMMITTED, PostgreSQL may reject a transaction because of a parallel
@@ -51,25 +53,38 @@ async function runTransaction(pool, fn) {
   }
 }
 
-/** `usePool(fn)` calls fn(pool) with the pool of the needed database. */
-const database = (usePool) => ({
+/** `usePool(fn)` calls fn(pool) with the pool of the needed database, `name` is for metrics. */
+const database = (name, usePool) => ({
   /** A single statement outside of an explicit transaction. */
-  query: (text, values) => withRetry(() => usePool((pool) => pool.query(text, values))),
+  query: (text, values) =>
+    withRetry(() => measureDb(name, 'query', () => usePool((pool) => pool.query(text, values)))),
   /**
    * Runs fn(client) inside a transaction: COMMIT on success, ROLLBACK on error.
    * fn may be called several times, so it must not have side effects outside the DB.
    */
-  withTransaction: (fn) => withRetry(() => usePool((pool) => runTransaction(pool, fn))),
+  withTransaction: (fn) =>
+    withRetry(() =>
+      measureDb(name, 'transaction', () => usePool((pool) => runTransaction(pool, fn))),
+    ),
 });
+
+// The metrics show the address without the user and the password
+function singleName() {
+  if (!metricsEnabled || !URL.canParse(config.databaseUrl)) return { server: '', database: '' };
+  const { hostname, pathname } = new URL(config.databaseUrl);
+  return { server: hostname, database: decodeURIComponent(pathname.slice(1)) };
+}
 
 /** The only pool when sharding is off. */
 export const pool = config.sharding
   ? null
-  : createPool({ connectionString: config.databaseUrl, max: config.poolSize });
+  : createPool({ connectionString: config.databaseUrl, max: config.poolSize }, singleName());
 
 const databases = pool
-  ? { all: database((fn) => fn(pool)) }
-  : Object.fromEntries(SHARD_KEYS.map((key) => [key, database((fn) => onShard(key, fn))]));
+  ? { all: database(singleName().database, (fn) => fn(pool)) }
+  : Object.fromEntries(
+      SHARD_KEYS.map((key) => [key, database(`db_${key}`, (fn) => onShard(key, fn))]),
+    );
 
 /** The database that holds the plan or the location with this id. */
 export const dbFor = (id) => databases.all ?? databases[shardKey(id)];

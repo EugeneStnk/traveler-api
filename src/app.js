@@ -1,11 +1,13 @@
 import express from 'express';
 import { errorHandler, notFound } from './errors.js';
+import { httpMetrics, metricsEnabled } from './metrics.js';
 import { health } from './routes/health.js';
 import { locationsRouter } from './routes/locations.js';
 import { plansRouter } from './routes/plans.js';
 
 export const app = express();
 app.disable('x-powered-by');
+if (metricsEnabled) app.use(httpMetrics);
 
 // XSS: answers are JSON only, and the browser must never treat them as HTML.
 app.use((req, res, next) => {

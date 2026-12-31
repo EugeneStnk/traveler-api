@@ -4,6 +4,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { config } from './config.js';
 import { HttpError } from './errors.js';
+import { exposeCounter, exposeGauge } from './metrics.js';
 import { createPool } from './pool.js';
 import { addressOf, newest, readMapFile, readRegistry } from './shard-map.js';
 
@@ -14,6 +15,20 @@ let map = {};
 let refreshing = null;
 
 export const shardStats = { mapReloads: 0, redirects: 0 };
+if (settings) {
+  exposeGauge(
+    'shard_map_version',
+    'Where every database is now; the version grows after a move',
+    ['database', 'server'],
+    () => Object.values(map).map(({ database, host, version }) => [{ database, server: host }, version]),
+  );
+  exposeCounter('shard_map_reloads_total', 'Readings of the shard map', () => shardStats.mapReloads);
+  exposeCounter(
+    'shard_redirects_total',
+    'Requests repeated at a new address after a move',
+    () => shardStats.redirects,
+  );
+}
 
 /** Reads the map again; parallel requests share one reading. */
 export function refreshMap() {
@@ -38,15 +53,18 @@ export function poolOf(entry) {
     const { host, port, database } = entry;
     pools.set(
       address,
-      createPool({
-        host,
-        port,
-        database,
-        user: settings.user,
-        password: settings.password,
-        max: settings.poolSize,
-        idleTimeoutMillis: settings.idleTimeout,
-      }),
+      createPool(
+        {
+          host,
+          port,
+          database,
+          user: settings.user,
+          password: settings.password,
+          max: settings.poolSize,
+          idleTimeoutMillis: settings.idleTimeout,
+        },
+        { database, server: host },
+      ),
     );
   }
   return pools.get(address);

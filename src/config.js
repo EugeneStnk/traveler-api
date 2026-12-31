@@ -11,6 +11,7 @@ export const config = {
   port: Number(process.env.PORT ?? 4567),
   poolSize: Number(process.env.DB_POOL_SIZE ?? 20),
   cacheSize: Number(process.env.CACHE_SIZE ?? 1000), // plans, 0 turns the cache off
+  metricsPort: Number(process.env.METRICS_PORT || 0) || null, // null: no metrics
   sharding: readSharding(process.env), // null: one database from DATABASE_URL
 };
 
