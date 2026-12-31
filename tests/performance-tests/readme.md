@@ -27,5 +27,9 @@
 знімки дашбордів: `node docker-bench.mjs load --monitoring --screenshots`. Результати:
 `docs/monitoring.md`.
 
+Параметр `--storage=jsonb` переносить базу на JSONB перед тестом. `node storage-bench.mjs` порівнює
+таблиці і JSONB у самій базі через pgbench (близько 22 хвилин), `node storage-charts.mjs` будує графіки
+зі збережених результатів. Результати: `docs/jsonb.md`.
+
 Тест `capacity` працює без пауз між запитами і показує межу швидкості окремо для читання плану,
 списку і запису: `node docker-bench.mjs capacity --sharding=large`.

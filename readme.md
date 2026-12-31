@@ -70,6 +70,23 @@ docker compose -f docker-compose.sharded.yml up --build
 
 Схема, рішення, поведінка під час збоїв і заміри: [docs/sharding.md](docs/sharding.md).
 
+## Зберігання в JSONB
+
+План з усіма локаціями можна зберігати одним рядком з документами JSONB. Типовий спосіб — таблиці.
+Перехід: перенести дані, указати `STORAGE=jsonb` у `.env`, перезапустити застосунок.
+
+| Команда | Дія |
+|---|---|
+| `npm run storage:docker -- status` | який спосіб чинний, розмір обох копій |
+| `npm run storage:docker -- to-jsonb` | перенести дані в JSONB |
+| `npm run storage:docker -- to-relational` | повернути в таблиці разом з новими змінами |
+| `npm run storage:docker -- drop-old` | видалити копію, яка не використовується |
+| `npm run test:storage` | однакові відповіді обох режимів, міграція, збої |
+
+Без Docker — `npm run storage`, для 16 баз — `npm run shard:storage`. Якщо `STORAGE` не збігається з
+базою, застосунок не стартує і пояснює причину. Схема, рішення, заміри й висновки:
+[docs/jsonb.md](docs/jsonb.md).
+
 ## Моніторинг
 
 Prometheus і Grafana вмикає додатковий файл Compose. Додайте в `.env` змінні `GRAFANA_ADMIN_PASSWORD`
@@ -142,18 +159,20 @@ Dockerfile, docker-compose.yml, .dockerignore
            docker-compose.sharded.yml — 16 баз на 4 серверах
            docker-compose.monitoring.yml і docker-compose.monitoring.sharded.yml — моніторинг
 config/    sharding/mapping.json — на якому сервері кожна база
-db/        migrations — таблиці, replications — налаштування реплікації,
+db/        migrations — таблиці, storage — перенесення в JSONB і назад, replications — налаштування реплікації,
            sharding — реєстр баз і доступ до серверів
 docs/      OpenAPI-опис, схема БД (.mermeid, .png), sharding.md — секціонування,
-           monitoring.md — моніторинг
+           monitoring.md — моніторинг, jsonb.md — зберігання в JSONB
 monitoring/  налаштування Prometheus, правила сповіщень, дашборди Grafana
-scripts/   db-init.js — створення бази і таблиць; shard.js, sharding/ — команди shard:*
+scripts/   db-init.js — створення бази і таблиць; shard.js, sharding/ — команди shard:*;
+           storage/ — міграція на JSONB і назад
 src/       код застосунку
   server.js       запуск і зупинка HTTP-сервера
   app.js          Express: middleware і маршрути
   config.js       налаштування зі змінних середовища
   plan-cache.js   LRU-кеш планів та його інвалідація
-  db.js           вибір бази за id, транзакції, побудова SET
+  db.js           вибір бази за id, транзакції і їх повтори
+  storage/        SQL для таблиць і для JSONB, перевірка позначки в базі
   pool.js         пул з'єднань
   metrics.js      метрики Prometheus на окремому порту
   ids.js          створення id планів і локацій
@@ -162,6 +181,6 @@ src/       код застосунку
   errors.js       помилки та їх перетворення на HTTP-коди
   validation.js   схеми перевірки вхідних даних
   routes/         обробники: plans.js, locations.js, health.js
-tests/     сценарії Hurl, concurrency.test.js, перевірки реплікації, секціонування й моніторингу,
+tests/     сценарії Hurl, concurrency.test.js, перевірки реплікації, секціонування, моніторингу й зберігання,
            тести k6
 ```
